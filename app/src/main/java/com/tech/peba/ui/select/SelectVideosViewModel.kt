@@ -99,13 +99,15 @@ class SelectVideosViewModel(application: Application) : AndroidViewModel(applica
     fun onOptionSelected(option: DownloadOption) = _state.update { it.copy(option = option) }
 
     /**
-     * Coloca os marcados na fila, na ordem da playlist.
+     * Coloca os marcados na fila, na ordem da playlist. Os arquivos vão para uma pasta
+     * com o nome da playlist/canal: Download/Peba/<nome>.
      * @return quantos foram para a fila.
      */
     fun onDownloadClicked(): Int {
         val current = _state.value
-        val chosen = current.collection?.entries.orEmpty().filter { it.id in current.selectedIds }
-        DownloadService.enqueueAll(app, chosen.map { it.url to it.title }, current.option)
+        val collection = current.collection ?: return 0
+        val chosen = collection.entries.filter { it.id in current.selectedIds }
+        DownloadService.enqueueAll(app, chosen.map { it.url to it.title }, current.option, subfolder = collection.title)
         return chosen.size
     }
 }
