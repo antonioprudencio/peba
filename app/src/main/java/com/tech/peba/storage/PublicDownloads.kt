@@ -17,6 +17,8 @@ data class SavedFile(
     val uri: Uri,
     /** Nome final. Pode ganhar " (1)" se já existir outro igual. */
     val displayName: String,
+    /** Caminho dentro de Download/Peba, ex.: "Minha playlist/Vídeo (720p).mp4" ou só "Vídeo.mp4". */
+    val pathInPeba: String,
     val mimeType: String,
     val sizeBytes: Long,
 )
@@ -30,13 +32,19 @@ class PublicDownloads(context: Context) {
 
     private val resolver = context.applicationContext.contentResolver
 
-    /** Copia [file] para Download/Peba e retorna onde ficou. O [file] original não é apagado. */
-    suspend fun publish(file: File): SavedFile = withContext(Dispatchers.IO) {
+    /**
+     * Copia [file] para Download/Peba (ou Download/Peba/[subfolder], ex.: nome da playlist)
+     * e retorna onde ficou. O [file] original não é apagado.
+     * O Android cria a subpasta sozinho se ela ainda não existir.
+     */
+    suspend fun publish(file: File, subfolder: String? = null): SavedFile = withContext(Dispatchers.IO) {
         val mimeType = mimeTypeOf(file)
+        val folder = subfolder?.let(::safeFolderName)
+        val relativePath = listOfNotNull(Environment.DIRECTORY_DOWNLOADS, FOLDER, folder).joinToString("/")
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, file.name)
             put(MediaStore.Downloads.MIME_TYPE, mimeType)
-            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER")
+            put(MediaStore.Downloads.RELATIVE_PATH, relativePath)
             // "Pendente" esconde o arquivo dos outros apps enquanto ainda está sendo copiado
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
@@ -54,9 +62,11 @@ class PublicDownloads(context: Context) {
             throw e
         }
 
+        val name = queryDisplayName(uri) ?: file.name
         SavedFile(
             uri = uri,
-            displayName = queryDisplayName(uri) ?: file.name,
+            displayName = name,
+            pathInPeba = listOfNotNull(folder, name).joinToString("/"),
             mimeType = mimeType,
             sizeBytes = file.length(),
         )
@@ -93,5 +103,18 @@ class PublicDownloads(context: Context) {
     companion object {
         /** Subpasta dentro de Downloads. */
         const val FOLDER = "Peba"
+
+        /**
+         * Transforma um título (ex.: nome da playlist) num nome de pasta válido:
+         * tira caracteres proibidos em nomes de arquivo (/ \ : * ? " < > |), espaços e pontos
+         * nas pontas, e limita o tamanho. Título vazio vira "Playlist".
+         */
+        fun safeFolderName(title: String): String =
+            title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim(' ', '.')
+                .take(80)
+                .trim()
+                .ifEmpty { "Playlist" }
     }
 }

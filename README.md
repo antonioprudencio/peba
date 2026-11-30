@@ -44,6 +44,7 @@ b24c4fbcc07e9e4cf97565a10f49160ff92b9fc50392edf1dd9a580cd628be9f
 - **Vídeo ou só áudio** — escolha a resolução (do 144p ao 4K, conforme o vídeo) ou só o áudio em **MP3** ou **M4A**.
 - **Playlists e canais** — cole o link de uma playlist ou de um canal do YouTube (`youtube.com/@nome`)
   e **escolha quais vídeos baixar**: filtro por nome, "selecionar todos" e uma qualidade para todos.
+  Os vídeos vão para uma **pasta com o nome da playlist** (ou do canal): `Download/Peba/<nome>/`.
 - **Compartilhar → Baixar com Peba** — no YouTube (ou em qualquer app), toque em Compartilhar e escolha o Peba.
 - **Fila de downloads** — vários vídeos na fila; até 3 ao mesmo tempo; cancele cada um quando quiser.
 - **Em segundo plano** — pode fechar o app: o download continua, com progresso na notificação.
@@ -68,7 +69,8 @@ Funciona com YouTube e com os [mais de mil sites suportados pelo yt-dlp](https:/
 1. Cole o link de um **vídeo**, **playlist** ou **canal** e toque em **Buscar**.
 2. **Vídeo:** escolha a qualidade e toque em **Baixar**.
    **Playlist/canal:** toque em **Escolher vídeos**, marque os que quiser e toque em **Baixar N vídeos**.
-3. Acompanhe na fila (ou na notificação). Pronto: os arquivos ficam em `Download/Peba`.
+3. Acompanhe na fila (ou na notificação). Pronto: os arquivos ficam em `Download/Peba`
+   (vídeos de playlist/canal ficam numa subpasta com o nome dela).
 
 Em **Configurações** (⚙️) dá para definir a qualidade padrão, quantos downloads rodam ao mesmo tempo
 e atualizar o yt-dlp na hora.

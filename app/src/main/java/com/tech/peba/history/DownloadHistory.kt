@@ -24,7 +24,7 @@ class DownloadHistory(
                 finishedAt = System.currentTimeMillis(),
                 status = DownloadStatus.DONE,
                 fileUri = file.uri.toString(),
-                fileName = file.displayName,
+                fileName = file.pathInPeba, // com a pasta da playlist, se houver
                 mimeType = file.mimeType,
                 sizeBytes = file.sizeBytes,
             )

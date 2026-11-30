@@ -11,6 +11,8 @@ data class QueuedDownload(
     val url: String,
     val title: String,
     val option: DownloadOption,
+    /** Pasta dentro de Download/Peba (ex.: nome da playlist); null = direto em Download/Peba. */
+    val subfolder: String? = null,
     val state: QueueState = QueueState.Waiting,
 )
 
@@ -33,11 +35,11 @@ sealed interface QueueState {
 sealed interface DownloadResult {
     val title: String
 
-    /** [fileUri] é o arquivo em Downloads/Peba (content://...). */
+    /** [fileUri] é o arquivo (content://...); [pathInPeba] é o caminho dentro de Download/Peba. */
     data class Done(
         override val title: String,
         val fileUri: String,
-        val fileName: String,
+        val pathInPeba: String,
         val mimeType: String,
     ) : DownloadResult
 

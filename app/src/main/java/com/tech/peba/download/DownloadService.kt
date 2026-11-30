@@ -89,13 +89,18 @@ class DownloadService : Service() {
         val option = DownloadOption.fromKey(intent.getStringExtra(EXTRA_OPTION)) ?: return
         val urls = intent.getStringArrayListExtra(EXTRA_URLS) ?: listOfNotNull(intent.getStringExtra(EXTRA_URL))
         val titles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: listOfNotNull(intent.getStringExtra(EXTRA_TITLE))
-        urls.forEachIndexed { i, url -> addOne(url, titles.getOrNull(i) ?: url, option) }
+        val subfolder = intent.getStringExtra(EXTRA_SUBFOLDER)
+        urls.forEachIndexed { i, url -> addOne(url, titles.getOrNull(i) ?: url, option, subfolder) }
     }
 
-    private fun addOne(url: String, title: String, option: DownloadOption) {
+    private fun addOne(url: String, title: String, option: DownloadOption, subfolder: String?) {
         // Toque duplo em "Baixar": não enfileira o mesmo pedido duas vezes
         if (tracker.queue.value.any { it.url == url && it.option == option }) return
-        tracker.add(QueuedDownload(id = UUID.randomUUID().toString(), url = url, title = title, option = option))
+        tracker.add(
+            QueuedDownload(
+                id = UUID.randomUUID().toString(), url = url, title = title, option = option, subfolder = subfolder,
+            )
+        )
     }
 
     /** Inicia os próximos da fila até atingir o limite de downloads simultâneos. */
@@ -122,9 +127,9 @@ class DownloadService : Service() {
             // Copia da pasta de trabalho para Download/Peba e anota no histórico
             tracker.setState(id, QueueState.Saving)
             updateSummaryNotification()
-            val saved = publicDownloads.publish(file)
+            val saved = publicDownloads.publish(file, item.subfolder)
             history.addDone(item.title, item.url, saved)
-            tracker.setResult(DownloadResult.Done(item.title, saved.uri.toString(), saved.displayName, saved.mimeType))
+            tracker.setResult(DownloadResult.Done(item.title, saved.uri.toString(), saved.pathInPeba, saved.mimeType))
             notifications.showDone(id, item.title, saved.uri, saved.mimeType)
         } catch (e: CancellationException) {
             throw e
@@ -230,6 +235,7 @@ class DownloadService : Service() {
         private const val EXTRA_ID = "id"
         private const val EXTRA_URLS = "urls"
         private const val EXTRA_TITLES = "titles"
+        private const val EXTRA_SUBFOLDER = "subfolder"
 
         /** Coloca [url] na fila com a [option] escolhida. */
         fun enqueue(context: Context, url: String, title: String, option: DownloadOption) {
@@ -243,15 +249,22 @@ class DownloadService : Service() {
 
         /**
          * Coloca vários vídeos na fila de uma vez (playlist/canal), todos com a mesma [option].
-         * [items] são pares (link, título).
+         * [items] são pares (link, título). Com [subfolder] (ex.: nome da playlist), os arquivos
+         * vão para Download/Peba/[subfolder].
          */
-        fun enqueueAll(context: Context, items: List<Pair<String, String>>, option: DownloadOption) {
+        fun enqueueAll(
+            context: Context,
+            items: List<Pair<String, String>>,
+            option: DownloadOption,
+            subfolder: String? = null,
+        ) {
             if (items.isEmpty()) return
             val intent = Intent(context, DownloadService::class.java)
                 .setAction(ACTION_ENQUEUE_MANY)
                 .putStringArrayListExtra(EXTRA_URLS, ArrayList(items.map { it.first }))
                 .putStringArrayListExtra(EXTRA_TITLES, ArrayList(items.map { it.second }))
                 .putExtra(EXTRA_OPTION, option.key)
+                .putExtra(EXTRA_SUBFOLDER, subfolder)
             ContextCompat.startForegroundService(context, intent)
         }
 

@@ -219,7 +219,7 @@ class MainActivity : AppCompatActivity() {
         return when {
             state.isLoadingInfo -> getString(R.string.status_loading_collection)
             state.infoError != null -> state.infoError
-            result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.fileName)
+            result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.pathInPeba)
             result is DownloadResult.Failed -> getString(R.string.status_failed, result.title, result.message)
             state.justQueued -> getString(R.string.status_queued) + "\n" + getString(R.string.status_background_hint)
             state.video != null -> getString(R.string.status_ready)

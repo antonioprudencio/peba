@@ -19,6 +19,7 @@ data class DownloadRecord(
     // Preenchidos só quando status = DONE
     /** Endereço do arquivo em Downloads/Peba (content://...). */
     val fileUri: String? = null,
+    /** Nome do arquivo; vídeos de playlist vêm com a pasta: "Minha playlist/Vídeo.mp4". */
     val fileName: String? = null,
     val mimeType: String? = null,
     val sizeBytes: Long = 0,
