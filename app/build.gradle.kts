@@ -22,10 +22,28 @@ android {
 
     buildTypes {
         release {
+            // Otimização (R8) desligada: com packageScope ela quebrava o app ao abrir
+            // (IllegalAccessError em kotlin.text ao criar o banco Room). O tamanho do APK vem
+            // quase todo do Python/FFmpeg embutidos, então o ganho do R8 aqui seria pequeno.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
+            // Assinado com a chave de debug para poder instalar direto (APK de teste/distribuição manual).
+            // Para publicar numa loja, crie uma chave própria (Build › Generate Signed App Bundle/APK)
+            // e NÃO a coloque no repositório.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    // Um APK por arquitetura de processador: o Python e o FFmpeg embutidos são grandes,
+    // e um APK com todas as arquiteturas passa de 200 MB.
+    // arm64-v8a = celulares atuais; armeabi-v7a = celulares antigos de 32 bits; x86_64 = emulador.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
         }
     }
     compileOptions {

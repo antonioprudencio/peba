@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Plano interno de desenvolvimento (fica só na máquina local)
+ETAPAS.md
