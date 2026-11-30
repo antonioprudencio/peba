@@ -2,4 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Cores da marca Peba (ícone) -->
+    <color name="peba_purple">#FF7E5CC8</color>
+    <color name="peba_purple_dark">#FF4A2F8F</color>
 </resources>

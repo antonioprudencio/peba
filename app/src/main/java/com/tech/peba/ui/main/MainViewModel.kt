@@ -5,6 +5,8 @@ import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tech.peba.PebaApp
+import com.tech.peba.util.isOnline
+import com.tech.peba.download.DownloadError
 import com.tech.peba.download.DownloadOption
 import com.tech.peba.download.DownloadService
 import kotlinx.coroutines.CancellationException
@@ -50,7 +52,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onFetchClicked(rawUrl: String) {
         val url = rawUrl.trim()
         if (!isValidUrl(url)) {
-            screen.update { it.copy(infoError = "Link inválido") }
+            screen.update { it.copy(infoError = app.getString(DownloadError.INVALID_LINK.messageRes)) }
+            return
+        }
+        // Avisa na hora, em vez de esperar o yt-dlp desistir
+        if (!app.isOnline()) {
+            screen.update { it.copy(infoError = app.getString(DownloadError.NO_INTERNET.messageRes)) }
             return
         }
         if (fetchJob?.isActive == true) return
@@ -72,7 +79,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (e: Exception) {
                 screen.update {
-                    it.copy(isLoadingInfo = false, infoError = e.message ?: "Não foi possível ler o vídeo")
+                    it.copy(isLoadingInfo = false, infoError = DownloadError.friendlyMessage(app, e))
                 }
             }
         }

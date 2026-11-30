@@ -47,6 +47,7 @@ class AppSettings(context: Context) {
         const val KEY_AUTO_UPDATE = "auto_update_ytdlp"
         const val KEY_YTDLP_VERSION = "ytdlp_version"
         const val KEY_DOWNLOAD_FOLDER = "download_folder"
+        const val KEY_ABOUT = "about"
 
         private const val DEFAULT_QUALITY = "best"
         private const val DEFAULT_MAX_PARALLEL = "2"

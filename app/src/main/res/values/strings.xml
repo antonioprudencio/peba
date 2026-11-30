@@ -27,7 +27,21 @@
     <string name="status_error">Erro: %1$s</string>
     <string name="status_failed">Falhou: “%1$s”\n%2$s</string>
     <string name="status_queued">Adicionado à fila. Você pode buscar outro vídeo.</string>
-    <string name="error_unknown">Erro desconhecido</string>
+
+    <!-- Erros (ver DownloadError.kt). Frases curtas que dizem o que fazer. -->
+    <string name="error_no_internet">Sem conexão com a internet. Verifique o Wi-Fi ou os dados móveis e tente de novo.</string>
+    <string name="error_invalid_link">Link inválido. Copie o endereço completo do vídeo (começa com https://).</string>
+    <string name="error_unsupported_site">Este site não é suportado.</string>
+    <string name="error_private_video">Este vídeo é privado. Só o dono e quem ele autorizou podem ver.</string>
+    <string name="error_unavailable">Vídeo indisponível: ele foi removido ou o link está errado.</string>
+    <string name="error_login_required">O site exige login para este vídeo (restrição de idade, conteúdo para membros ou verificação). Não é possível baixar.</string>
+    <string name="error_geo_blocked">Este vídeo está bloqueado no seu país.</string>
+    <string name="error_live_not_started">A transmissão ao vivo ainda não começou. Tente depois que ela terminar.</string>
+    <string name="error_format_not_available">Essa qualidade não está disponível para este vídeo. Escolha outra.</string>
+    <string name="error_blocked_by_site">O site recusou o download. Toque em Configurações › Atualizar yt-dlp agora e tente de novo.</string>
+    <string name="error_too_many_requests">O site está limitando os downloads. Espere alguns minutos e tente de novo.</string>
+    <string name="error_no_space">Sem espaço no aparelho. Libere espaço e tente de novo.</string>
+    <string name="error_unknown_with_detail">Não foi possível concluir. Detalhe técnico: %1$s</string>
 
     <!-- Fila -->
     <string name="queue_title">Downloads (%1$d)</string>
@@ -86,4 +100,17 @@
     <string name="error_no_app_to_open">Nenhum app instalado consegue abrir este arquivo.</string>
     <string name="desc_back">Voltar</string>
     <string name="desc_more_options">Mais opções</string>
+
+    <!-- Sobre -->
+    <string name="title_about">Sobre o Peba</string>
+    <string name="about_summary">Versão, aviso de uso e licenças</string>
+    <string name="about_app_version">Versão %1$s</string>
+    <string name="about_engine_version">Motor de download: %1$s</string>
+    <string name="about_what_title">O que é</string>
+    <string name="about_what_text">O Peba baixa vídeos e áudios de sites como o YouTube para o seu aparelho. Cole um link (ou use Compartilhar › Baixar com Peba), escolha a qualidade e pronto: o arquivo fica em Download/Peba.</string>
+    <string name="about_notice_title">Use com responsabilidade</string>
+    <string name="about_notice_text">Baixe apenas conteúdos que você tem direito de baixar: vídeos próprios, de domínio público ou com licença que permita. Respeite os direitos autorais e os termos de uso de cada site.</string>
+    <string name="about_credits_title">Software livre usado</string>
+    <string name="about_credits_text">• yt-dlp — motor de download (Unlicense)\n• youtubedl-android — yt-dlp, Python e FFmpeg no Android (GPL-3.0)\n• FFmpeg — junta áudio e vídeo e converte para MP3 (LGPL/GPL)\n• Python (licença PSF)\n• AndroidX, Material Components, Room (Apache 2.0)\n• Coil — miniaturas (Apache 2.0)\n• Kotlin e kotlinx.coroutines (Apache 2.0)</string>
+    <string name="about_license_button">Ler a licença GPL-3.0</string>
 </resources>

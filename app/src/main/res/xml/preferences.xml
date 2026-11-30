@@ -53,4 +53,16 @@
             app:summary="@string/settings_version_loading"
             app:title="@string/settings_update_now" />
     </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="@string/app_name">
+
+        <!-- Abre a tela Sobre (o clique é tratado no SettingsFragment) -->
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="about"
+            app:summary="@string/about_summary"
+            app:title="@string/title_about" />
+    </PreferenceCategory>
 </PreferenceScreen>

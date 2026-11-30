@@ -60,7 +60,7 @@ class DownloadNotifications(context: Context) {
 
     fun showFailed(downloadId: String, title: String, message: String) = notify(
         resultId(downloadId),
-        resultBuilder(title, context.getString(R.string.status_error, message))
+        resultBuilder(title, message)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .build(),
     )

@@ -128,7 +128,7 @@ class DownloadService : Service() {
         } catch (e: Exception) {
             // Se o usuário cancelou, o erro do processo encerrado é ignorado
             if (tracker.contains(id)) {
-                val message = e.message ?: getString(R.string.error_unknown)
+                val message = DownloadError.friendlyMessage(this, e)
                 tracker.setResult(DownloadResult.Failed(item.title, message))
                 notifications.showFailed(id, item.title, message)
                 history.addFailed(item.title, item.url, message)

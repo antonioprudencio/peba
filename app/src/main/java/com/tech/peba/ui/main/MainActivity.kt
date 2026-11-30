@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
         val result = state.lastResult
         return when {
             state.isLoadingInfo -> getString(R.string.status_loading_info)
-            state.infoError != null -> getString(R.string.status_error, state.infoError)
+            state.infoError != null -> state.infoError
             result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.fileName)
             result is DownloadResult.Failed -> getString(R.string.status_failed, result.title, result.message)
             state.justQueued -> getString(R.string.status_queued) + "\n" + getString(R.string.status_background_hint)

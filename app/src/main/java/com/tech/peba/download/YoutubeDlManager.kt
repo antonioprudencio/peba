@@ -95,11 +95,8 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
         val request = YoutubeDLRequest(url).apply {
             addOption("--no-playlist")
         }
-        val info = try {
-            YoutubeDL.getInstance().getInfo(request)
-        } catch (e: YoutubeDLException) {
-            throw YoutubeDLException(shortErrorMessage(e.message))
-        }
+        // Erros sobem com o texto completo do yt-dlp; DownloadError traduz para o usuário
+        val info = YoutubeDL.getInstance().getInfo(request)
         VideoDetails(
             url = url,
             title = info.title ?: info.fulltitle ?: url,
@@ -138,12 +135,9 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
             applyOption(option)
         }
 
-        try {
-            YoutubeDL.getInstance().execute(request, processId) { progress, eta, _ ->
-                onProgress(progress, eta)
-            }
-        } catch (e: YoutubeDLException) {
-            throw YoutubeDLException(shortErrorMessage(e.message))
+        // Erros sobem com o texto completo do yt-dlp; DownloadError traduz para o usuário
+        YoutubeDL.getInstance().execute(request, processId) { progress, eta, _ ->
+            onProgress(progress, eta)
         }
         findFinalFile(workDir, pathFile)
     }
@@ -169,16 +163,6 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
             .filter { it.isFile && it.name != FINAL_PATH_FILE && !it.name.endsWith(".part") }
             .maxByOrNull { it.length() }
             ?: throw YoutubeDLException("O download terminou, mas o arquivo não foi encontrado")
-    }
-
-    /**
-     * O yt-dlp devolve avisos (WARNING) misturados com o erro. Para o usuário,
-     * só interessa a linha "ERROR: ...", sem o prefixo.
-     */
-    private fun shortErrorMessage(raw: String?): String {
-        val lines = raw.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val error = lines.lastOrNull { it.startsWith("ERROR:") }?.removePrefix("ERROR:")?.trim()
-        return error ?: lines.lastOrNull() ?: "Erro desconhecido"
     }
 
     /** Interrompe o download em andamento com este [processId]. */

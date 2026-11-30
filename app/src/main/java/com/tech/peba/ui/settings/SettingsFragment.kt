@@ -1,5 +1,6 @@
 package com.tech.peba.ui.settings
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
@@ -7,6 +8,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.tech.peba.PebaApp
 import com.tech.peba.R
 import com.tech.peba.settings.AppSettings
+import com.tech.peba.ui.about.AboutActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -24,6 +26,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         versionPreference().setOnPreferenceClickListener {
             updateNow()
+            true
+        }
+        findPreference<Preference>(AppSettings.KEY_ABOUT)?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), AboutActivity::class.java))
             true
         }
         showVersion()

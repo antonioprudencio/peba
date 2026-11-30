@@ -33,6 +33,8 @@ com.tech.peba
 │   ├── DownloadService.kt        Serviço em primeiro plano: fila, downloads simultâneos, salvar, histórico
 │   ├── DownloadNotifications.kt  Notificação com resumo da fila + aviso de concluído/erro por download
 │   └── DownloadTracker.kt        Fila e último resultado, compartilhados entre serviço e telas
+├── util/
+│   └── Network.kt                isOnline(): há internet?
 ├── settings/
 │   └── AppSettings.kt            Lê as configurações (qualidade padrão, simultâneos, atualização)
 ├── storage/
@@ -51,7 +53,10 @@ com.tech.peba
     │   └── QueueAdapter.kt       Desenha a fila de downloads (RecyclerView)
     ├── settings/
     │   ├── SettingsActivity.kt   Tela de Configurações (barra + fragment)
-    │   └── SettingsFragment.kt   Itens de res/xml/preferences.xml e botão "Atualizar yt-dlp agora"
+    │   └── SettingsFragment.kt   Itens de res/xml/preferences.xml, "Atualizar yt-dlp agora" e "Sobre"
+    └── about/
+        ├── AboutActivity.kt      Tela Sobre: versões, aviso de uso, softwares livres
+        └── AboutViewModel.kt     Lê a versão do app e do yt-dlp
     └── history/
         ├── HistoryActivity.kt    Lista do histórico: abrir, compartilhar, baixar de novo, apagar
         ├── HistoryViewModel.kt   Lê o histórico e apaga registros
@@ -122,7 +127,19 @@ e acompanhar pela notificação; tocar em Cancelar na notificação.
 na fila → ver 2 baixando e 1 "Na fila" → cancelar um no ✕ → o da fila começa.
 
 ## Etapa 6 — Acabamento e publicação
-- [ ] Mensagens de erro amigáveis (sem internet, link inválido, vídeo privado)
-- [ ] Testes unitários do ViewModel e testes de tela (Espresso)
-- [ ] Build de release com R8 e APK dividido por arquitetura (`splits.abi`) para reduzir tamanho
-- [ ] Ícone, nome e tela de "Sobre"
+- [x] **1. Mensagens de erro amigáveis** — `DownloadError` reconhece o texto do yt-dlp e mostra uma frase
+      que diz o que fazer: sem internet, link inválido, site não suportado, vídeo privado, indisponível/removido,
+      exige login, bloqueado no país, live não começou, qualidade indisponível, site recusou (403),
+      muitas tentativas (429), sem espaço. Erro desconhecido mostra a linha técnica do yt-dlp.
+      A internet é verificada antes de buscar (aviso na hora).
+- [ ] 2. Testes unitários do ViewModel e testes de tela (Espresso)
+- [ ] 3. Build de release com R8 e APK dividido por arquitetura (`splits.abi`) para reduzir tamanho
+- [x] **4. Ícone, nome e tela "Sobre"** — ícone adaptativo em vetor (tela de vídeo + seta de download,
+      com versão monocromática para ícones temáticos); nome "Peba"; tela Sobre (Configurações › Sobre o Peba)
+      com versões, aviso de uso responsável e lista de softwares livres e licenças.
+
+**Como testar:** colar `https://example.com` → "Este site não é suportado"; desligar Wi-Fi e dados → Buscar
+→ "Sem conexão com a internet"; Configurações › Sobre o Peba.
+
+> ⚠️ **Licença:** a biblioteca `youtubedl-android` é **GPL-3.0**. Para distribuir o app (Play Store, site, etc.),
+> o código do Peba também precisa ser publicado sob uma licença compatível com a GPL-3.0.
