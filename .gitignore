@@ -16,3 +16,6 @@ local.properties
 
 # Plano interno de desenvolvimento (fica só na máquina local)
 ETAPAS.md
+
+# APKs gerados: são publicados nas Releases do GitHub, não no repositório
+apk/

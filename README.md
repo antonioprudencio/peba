@@ -8,7 +8,7 @@ Vídeos, áudios, playlists e canais inteiros — direto para a pasta <code>Down
 <sub>Desenvolvido com a ajuda do Claude Code (Claude Opus 5.5)</sub></p>
 
 <p align="center">
-  <a href="apk/peba-1.0-arm64-v8a.apk"><b>⬇️ Baixar o APK (v1.0, 70 MB)</b></a>
+  <a href="https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk"><b>⬇️ Baixar o APK (v1.1, 70 MB)</b></a>
 </p>
 
 ---
@@ -17,14 +17,14 @@ Vídeos, áudios, playlists e canais inteiros — direto para a pasta <code>Down
 
 | Arquivo | Versão | Tamanho | Requisitos |
 |---|---|---|---|
-| [**peba-1.0-arm64-v8a.apk**](apk/peba-1.0-arm64-v8a.apk) | 1.0 | 70 MB | Android 10 ou mais novo, processador 64 bits (ARM64) |
+| [**peba-arm64-v8a.apk**](https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk) | 1.1 | 70 MB | Android 10 ou mais novo, processador 64 bits (ARM64) |
 
-O APK fica no próprio repositório, na pasta [`apk/`](apk/). No GitHub, abra o link e toque em **Download raw**
-(ou "Ver arquivo bruto") para baixar.
+O link baixa sempre a versão mais recente, publicada na página de [Releases](https://github.com/antonioprudencio/peba/releases) do GitHub.
+Versões anteriores também ficam disponíveis lá.
 
 SHA-256 (para conferir se o arquivo veio inteiro):
 ```
-b24c4fbcc07e9e4cf97565a10f49160ff92b9fc50392edf1dd9a580cd628be9f
+18c3385b7c906dec49e4bd013c7bc53c3b89a187f208805834da529094e72da9
 ```
 
 ### Como instalar
@@ -124,12 +124,19 @@ Gera um APK por arquitetura em `app/build/outputs/apk/release/` (um APK com toda
 
 | APK | Para |
 |---|---|
-| `app-arm64-v8a-release.apk` | celulares atuais (é o que está em [`apk/`](apk/)) |
+| `app-arm64-v8a-release.apk` | celulares atuais (é o que vai para a Release) |
 | `app-armeabi-v7a-release.apk` | celulares antigos de 32 bits |
 | `app-x86_64-release.apk` | emuladores x86_64 |
 
-Para publicar uma versão nova: aumente `versionCode`/`versionName` em `app/build.gradle.kts`, gere o APK,
-copie o `arm64-v8a` para `apk/peba-<versão>-arm64-v8a.apk` e atualize o link e o SHA-256 neste README.
+Para publicar uma versão nova:
+
+1. Aumente `versionCode`/`versionName` em `app/build.gradle.kts` e gere o APK.
+2. No GitHub, crie uma Release (Releases › **Draft a new release**) com a tag `v<versão>` (ex.: `v1.2`).
+3. Anexe o `app-arm64-v8a-release.apk` **renomeado para `peba-arm64-v8a.apk`** — sempre esse nome,
+   para o link de download deste README continuar funcionando.
+4. Atualize a versão e o SHA-256 neste README.
+
+A pasta `apk/` é ignorada pelo git: use-a só para guardar o APK localmente antes de anexar na Release.
 
 > O APK de release é assinado com a **chave de debug** (bom para instalar direto). Para publicar numa loja,
 > crie uma chave própria e **não** a coloque no repositório. Atualizações só instalam por cima se forem
