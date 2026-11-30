@@ -4,6 +4,9 @@ import android.app.Application
 import com.tech.peba.download.DownloadNotifications
 import com.tech.peba.download.DownloadTracker
 import com.tech.peba.download.YoutubeDlManager
+import com.tech.peba.history.AppDatabase
+import com.tech.peba.history.DownloadHistory
+import com.tech.peba.storage.PublicDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +21,14 @@ class PebaApp : Application() {
     lateinit var youtubeDl: YoutubeDlManager
         private set
 
+    /** Arquivos em Download/Peba. */
+    lateinit var publicDownloads: PublicDownloads
+        private set
+
+    /** Histórico de downloads (banco Room). */
+    lateinit var history: DownloadHistory
+        private set
+
     /** Tarefas que vivem enquanto o processo do app existir. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -27,6 +38,8 @@ class PebaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         youtubeDl = YoutubeDlManager(this)
+        publicDownloads = PublicDownloads(this)
+        history = DownloadHistory(AppDatabase.create(this).downloadRecordDao(), publicDownloads)
         DownloadNotifications(this).createChannel()
 
         // Já prepara (e atualiza) o yt-dlp ao abrir o app, para a primeira busca ser rápida

@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
@@ -24,6 +25,8 @@ import com.tech.peba.databinding.ActivityMainBinding
 import com.tech.peba.download.DownloadOption
 import com.tech.peba.download.DownloadProgress
 import com.tech.peba.download.VideoDetails
+import com.tech.peba.storage.FileActions
+import com.tech.peba.ui.history.HistoryActivity
 import kotlinx.coroutines.launch
 
 /**
@@ -105,6 +108,13 @@ class MainActivity : AppCompatActivity() {
         binding.buttonCancel.setOnClickListener {
             viewModel.onCancelClicked()
         }
+        binding.buttonHistory.setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
+        binding.buttonOpen.setOnClickListener {
+            val done = viewModel.state.value.download as? DownloadProgress.Done ?: return@setOnClickListener
+            FileActions.open(this, done.fileUri.toUri(), done.mimeType)
+        }
     }
 
     private fun needsNotificationPermission(): Boolean =
@@ -119,6 +129,12 @@ class MainActivity : AppCompatActivity() {
         binding.layoutQuality.isEnabled = !state.isLoadingInfo
         binding.buttonDownload.isEnabled = state.canDownload
         binding.buttonCancel.visibility = if (state.download.isActive) View.VISIBLE else View.GONE
+        val showOpen = state.download is DownloadProgress.Done && !state.isLoadingInfo
+        if (showOpen && binding.buttonOpen.visibility != View.VISIBLE) {
+            // Acabou de terminar: rola até o fim para o botão "Abrir arquivo" aparecer
+            binding.root.post { binding.root.fullScroll(View.FOCUS_DOWN) }
+        }
+        binding.buttonOpen.visibility = if (showOpen) View.VISIBLE else View.GONE
 
         renderVideo(state.video)
         binding.inputQuality.setText(state.selectedOption.label(), false)
@@ -169,7 +185,11 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.status_downloading, download.title, download.percent, formatTime(download.etaSeconds)) +
                 "\n" + getString(R.string.status_background_hint)
         }
-        is DownloadProgress.Done -> getString(R.string.status_done, download.title, download.folderPath)
+        is DownloadProgress.Saving -> {
+            binding.progress.isIndeterminate = true
+            getString(R.string.status_saving)
+        }
+        is DownloadProgress.Done -> getString(R.string.status_done, download.title, download.fileName)
         is DownloadProgress.Failed -> getString(R.string.status_error, download.message)
     }
 

@@ -1,7 +1,6 @@
 package com.tech.peba.download
 
 import android.content.Context
-import android.os.Environment
 import android.util.Log
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -24,9 +23,11 @@ class YoutubeDlManager(context: Context) {
     private val initMutex = Mutex()
     private var initialized = false
 
-    /** Pasta onde os vídeos são salvos (não precisa de permissão). */
-    val downloadDir: File =
-        File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "peba")
+    /**
+     * Pasta de trabalho do app. Cada download usa uma subpasta própria enquanto baixa;
+     * depois o arquivo pronto vai para Downloads/Peba e a subpasta é apagada.
+     */
+    private val workRoot: File = File(appContext.getExternalFilesDir(null), "work")
 
     private val prefs = appContext.getSharedPreferences("youtube_dl", Context.MODE_PRIVATE)
 
@@ -38,6 +39,8 @@ class YoutubeDlManager(context: Context) {
     suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
         initMutex.withLock {
             if (initialized) return@withLock
+            // Primeira vez neste processo: nenhum download está rodando ainda
+            deleteAllWorkDirs()
             YoutubeDL.getInstance().init(appContext)
             FFmpeg.getInstance().init(appContext)
             updateIfDue()
@@ -86,11 +89,11 @@ class YoutubeDlManager(context: Context) {
     }
 
     /**
-     * Baixa a [url] conforme a [option] escolhida.
+     * Baixa a [url] conforme a [option] escolhida, numa pasta de trabalho temporária.
      *
      * @param processId identificador usado para cancelar com [cancel].
      * @param onProgress chamado com o percentual (0–100) e o tempo restante em segundos.
-     * @return a pasta onde o arquivo foi salvo.
+     * @return o arquivo final (vídeo ou áudio). Chame [deleteWorkDir] depois de copiá-lo.
      */
     suspend fun download(
         url: String,
@@ -99,12 +102,17 @@ class YoutubeDlManager(context: Context) {
         onProgress: (percent: Float, etaSeconds: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         ensureInitialized()
-        downloadDir.mkdirs()
+        val workDir = workDir(processId).apply { mkdirs() }
+        val pathFile = File(workDir, FINAL_PATH_FILE)
 
         val request = YoutubeDLRequest(url).apply {
             // Mesmas opções da linha de comando do youtube-dl
-            addOption("-o", "${downloadDir.absolutePath}/${fileNameTemplate(option)}")
+            addOption("-o", "${workDir.absolutePath}/${fileNameTemplate(option)}")
+            addOption("--trim-filenames", "150")
             addOption("--no-playlist")
+            // Ao terminar (depois de juntar/converter), escreve o caminho do arquivo final
+            // (opção com dois argumentos: addOption só aceita um, então usamos addCommands)
+            addCommands(listOf("--print-to-file", "after_move:filepath", pathFile.absolutePath))
             applyOption(option)
         }
 
@@ -115,7 +123,30 @@ class YoutubeDlManager(context: Context) {
         } catch (e: YoutubeDLException) {
             throw YoutubeDLException(shortErrorMessage(e.message))
         }
-        downloadDir
+        findFinalFile(workDir, pathFile)
+    }
+
+    /** Apaga a pasta de trabalho de um download (terminado, cancelado ou com erro). */
+    fun deleteWorkDir(processId: String) {
+        workDir(processId).deleteRecursively()
+    }
+
+    /** Apaga sobras de downloads interrompidos (ex.: o app foi fechado à força). */
+    private fun deleteAllWorkDirs() {
+        workRoot.deleteRecursively()
+    }
+
+    private fun workDir(processId: String) = File(workRoot, processId)
+
+    /** Lê o caminho anotado pelo yt-dlp; se não houver, pega o maior arquivo da pasta. */
+    private fun findFinalFile(workDir: File, pathFile: File): File {
+        val printed = pathFile.takeIf { it.exists() }?.readLines()?.lastOrNull { it.isNotBlank() }?.trim()
+        printed?.let(::File)?.takeIf { it.exists() }?.let { return it }
+
+        return workDir.listFiles().orEmpty()
+            .filter { it.isFile && it.name != FINAL_PATH_FILE && !it.name.endsWith(".part") }
+            .maxByOrNull { it.length() }
+            ?: throw YoutubeDLException("O download terminou, mas o arquivo não foi encontrado")
     }
 
     /**
@@ -134,8 +165,8 @@ class YoutubeDlManager(context: Context) {
     }
 
     /**
-     * Nome do arquivo. Vídeos levam a resolução no nome ("Título (720p).mp4") para que
-     * baixar o mesmo vídeo em outra qualidade não seja confundido com "arquivo já existe".
+     * Nome do arquivo. Vídeos levam a resolução no nome ("Título (720p).mp4") para o
+     * usuário saber qual qualidade baixou.
      */
     private fun fileNameTemplate(option: DownloadOption): String = when (option) {
         DownloadOption.BestVideo, is DownloadOption.Video -> "%(title)s (%(height)sp).%(ext)s"
@@ -187,5 +218,6 @@ class YoutubeDlManager(context: Context) {
         const val TAG = "YoutubeDlManager"
         const val KEY_LAST_UPDATE = "last_update"
         const val UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        const val FINAL_PATH_FILE = "final-path.txt"
     }
 }

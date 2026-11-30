@@ -9,6 +9,8 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.tech.peba.PebaApp
+import com.tech.peba.history.DownloadHistory
+import com.tech.peba.storage.PublicDownloads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,8 @@ class DownloadService : Service() {
     private lateinit var youtubeDl: YoutubeDlManager
     private lateinit var tracker: DownloadTracker
     private lateinit var notifications: DownloadNotifications
+    private lateinit var publicDownloads: PublicDownloads
+    private lateinit var history: DownloadHistory
 
     private var job: Job? = null
 
@@ -44,6 +48,8 @@ class DownloadService : Service() {
         youtubeDl = app.youtubeDl
         tracker = app.downloadTracker
         notifications = DownloadNotifications(this)
+        publicDownloads = app.publicDownloads
+        history = app.history
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -79,7 +85,7 @@ class DownloadService : Service() {
         job = scope.launch {
             try {
                 var lastPercent = -1
-                val folder = youtubeDl.download(url, option, processId) { progress, eta ->
+                val file = youtubeDl.download(url, option, processId) { progress, eta ->
                     if (currentProcessId != processId) return@download
                     val percent = progress.toInt().coerceIn(0, 100)
                     tracker.update(DownloadProgress.Downloading(title, percent, eta))
@@ -90,8 +96,12 @@ class DownloadService : Service() {
                     }
                 }
                 if (currentProcessId == processId) {
-                    tracker.update(DownloadProgress.Done(title, folder.absolutePath))
-                    notifications.showDone(title)
+                    // Copia da pasta de trabalho para Download/Peba e anota no histórico
+                    tracker.update(DownloadProgress.Saving(title))
+                    val saved = publicDownloads.publish(file)
+                    history.addDone(title, url, saved)
+                    tracker.update(DownloadProgress.Done(title, saved.uri.toString(), saved.displayName, saved.mimeType))
+                    notifications.showDone(title, saved.uri, saved.mimeType)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -101,9 +111,11 @@ class DownloadService : Service() {
                     val message = e.message ?: "Erro desconhecido"
                     tracker.update(DownloadProgress.Failed(title, message))
                     notifications.showFailed(title, message)
+                    history.addFailed(title, url, message)
                 }
             } finally {
                 if (currentProcessId == processId) currentProcessId = null
+                youtubeDl.deleteWorkDir(processId) // a cópia em Downloads já foi feita (ou houve erro)
                 stopService()
             }
         }

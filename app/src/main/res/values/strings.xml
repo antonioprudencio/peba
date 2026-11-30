@@ -21,7 +21,8 @@
     <string name="status_loading_info">Buscando informações do vídeo…</string>
     <string name="status_preparing">Preparando…</string>
     <string name="status_downloading">Baixando “%1$s”… %2$d%% (restam %3$s)</string>
-    <string name="status_done">Concluído: “%1$s”\nSalvo em: %2$s</string>
+    <string name="status_saving">Salvando em Downloads/Peba…</string>
+    <string name="status_done">Concluído: “%1$s”\nSalvo em Download/Peba/%2$s</string>
     <string name="status_background_hint">Pode sair do app: o download continua em segundo plano.</string>
     <string name="status_error">Erro: %1$s</string>
 
@@ -29,4 +30,24 @@
     <string name="notification_channel_downloads">Downloads</string>
     <string name="notification_progress">Baixando… %1$d%%</string>
     <string name="notification_done">Download concluído</string>
+    <string name="notification_done_tap_to_open">Download concluído — toque para abrir</string>
+
+    <!-- Histórico -->
+    <string name="title_history">Histórico</string>
+    <string name="history_empty">Nenhum download ainda.\nOs vídeos baixados aparecem aqui.</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_open_file">Abrir arquivo</string>
+    <string name="action_share">Compartilhar</string>
+    <string name="action_download_again">Baixar de novo</string>
+    <string name="action_delete">Apagar</string>
+    <string name="action_delete_file">Apagar arquivo</string>
+    <string name="action_remove_from_history">Só tirar da lista</string>
+    <string name="delete_title">Apagar download?</string>
+    <string name="delete_message">“%1$s” será apagado da pasta Downloads/Peba.</string>
+    <string name="delete_file_failed">Não foi possível apagar o arquivo. Apague pelo app Arquivos.</string>
+    <string name="file_missing_title">Arquivo não encontrado</string>
+    <string name="file_missing_message">O arquivo foi apagado ou movido. Deseja tirá-lo da lista?</string>
+    <string name="error_no_app_to_open">Nenhum app instalado consegue abrir este arquivo.</string>
+    <string name="desc_back">Voltar</string>
+    <string name="desc_more_options">Mais opções</string>
 </resources>

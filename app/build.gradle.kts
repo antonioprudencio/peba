@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -10,7 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.tech.peba"
-        minSdk = 24
+        // Android 10+: salvar em Downloads pelo MediaStore sem pedir permissão de armazenamento
+        minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -54,6 +56,11 @@ dependencies {
     // Carregar a miniatura do vídeo
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+
+    // Histórico de downloads (banco de dados local)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // Motor de download (youtube-dl / yt-dlp) e ffmpeg para juntar áudio + vídeo
     implementation(libs.youtubedl.library)

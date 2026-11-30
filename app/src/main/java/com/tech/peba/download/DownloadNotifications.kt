@@ -6,11 +6,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tech.peba.R
+import com.tech.peba.storage.FileActions
 import com.tech.peba.ui.main.MainActivity
 
 /** Monta e mostra as notificações de download. */
@@ -48,10 +50,12 @@ class DownloadNotifications(context: Context) {
     /** Remove o aviso de "concluído"/"erro" do download anterior. */
     fun clearResult() = manager.cancel(ID_RESULT)
 
-    fun showDone(title: String) = notify(
+    /** Avisa que terminou. Tocar na notificação abre o arquivo. */
+    fun showDone(title: String, fileUri: Uri, mimeType: String) = notify(
         ID_RESULT,
-        resultBuilder(title, context.getString(R.string.notification_done))
+        resultBuilder(title, context.getString(R.string.notification_done_tap_to_open))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentIntent(openFileIntent(fileUri, mimeType))
             .build(),
     )
 
@@ -82,6 +86,13 @@ class DownloadNotifications(context: Context) {
         context,
         0,
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun openFileIntent(fileUri: Uri, mimeType: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        2,
+        FileActions.viewIntent(fileUri, mimeType),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

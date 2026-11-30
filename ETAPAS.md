@@ -12,6 +12,9 @@ o motor do **youtube-dl**.
 | Estado da tela | `ViewModel` + `StateFlow` | A tela sobrevive à rotação sem perder o progresso |
 | Motor de download | [`youtubedl-android`](https://github.com/JunkFood02/youtubedl-android) | Empacota Python + **yt-dlp** (fork mantido do youtube-dl, mesma linha de comando) para rodar dentro do app |
 | Miniaturas | Coil 3.4 | Carrega imagens da internet em `ImageView` com uma linha (`load(url)`). A 3.5+ exige Kotlin 2.4 |
+| Histórico | Room 2.8 + KSP | Banco SQLite com consultas verificadas na compilação; a lista se atualiza sozinha |
+| Salvar arquivos | MediaStore (`Download/Peba`) | Aparece no app Arquivos e na galeria sem pedir permissão de armazenamento |
+| Android mínimo | 10 (API 29) | É a partir do 10 que o MediaStore salva em Downloads sem permissão |
 | Junção áudio+vídeo | módulo `ffmpeg` da mesma biblioteca | Necessário para qualidades altas, que vêm em faixas separadas |
 
 > O youtube-dl original está praticamente parado e quebra com frequência no YouTube.
@@ -22,24 +25,37 @@ o motor do **youtube-dl**.
 
 ```
 com.tech.peba
-├── PebaApp.kt                  Application: cria as dependências e prepara o yt-dlp ao abrir
+├── PebaApp.kt                    Application: cria as dependências e prepara o yt-dlp ao abrir
 ├── download/
-│   ├── YoutubeDlManager.kt     Única classe que conversa com a biblioteca youtube-dl
-│   ├── VideoDetails.kt         Dados do vídeo e opções de download (modelos do app)
-│   ├── DownloadService.kt      Serviço em primeiro plano que faz o download
-│   ├── DownloadNotifications.kt Notificações de progresso, concluído e erro
-│   └── DownloadTracker.kt      Estado do download, compartilhado entre serviço e telas
+│   ├── YoutubeDlManager.kt       Única classe que conversa com a biblioteca youtube-dl
+│   ├── VideoDetails.kt           Dados do vídeo e opções de download (modelos do app)
+│   ├── DownloadService.kt        Serviço em primeiro plano: baixa, salva em Downloads, grava histórico
+│   ├── DownloadNotifications.kt  Notificações de progresso, concluído e erro
+│   └── DownloadTracker.kt        Estado do download, compartilhado entre serviço e telas
+├── storage/
+│   ├── PublicDownloads.kt        Copia para Download/Peba (MediaStore), apaga, confere se existe
+│   └── FileActions.kt            Abrir e compartilhar arquivos com outros apps
+├── history/
+│   ├── DownloadRecord.kt         Tabela "downloads" (uma linha por download)
+│   ├── DownloadRecordDao.kt      Consultas SQL (Room)
+│   ├── AppDatabase.kt            Banco de dados (aumente a versão ao mudar tabelas!)
+│   └── DownloadHistory.kt        Ponto único para ler/alterar o histórico
 └── ui/
-    └── main/
-        ├── MainActivity.kt     Só desenha a tela, repassa cliques e recebe links compartilhados
-        ├── MainViewModel.kt    Regras da tela (validar URL, buscar, pedir download ao serviço)
-        └── MainUiState.kt      Estado da tela
+    ├── main/
+    │   ├── MainActivity.kt       Só desenha a tela, repassa cliques e recebe links compartilhados
+    │   ├── MainViewModel.kt      Regras da tela (validar URL, buscar, pedir download ao serviço)
+    │   └── MainUiState.kt        Estado da tela
+    └── history/
+        ├── HistoryActivity.kt    Lista do histórico: abrir, compartilhar, baixar de novo, apagar
+        ├── HistoryViewModel.kt   Lê o histórico e apaga registros
+        └── HistoryAdapter.kt     Desenha cada linha da lista (RecyclerView)
 ```
 
 Regra simples: **Activity não chama a biblioteca diretamente**.
 
 - Buscar informações: Activity → ViewModel → Manager
-- Baixar: Activity → ViewModel → **DownloadService** → Manager → DownloadTracker → ViewModel → Activity
+- Baixar: Activity → ViewModel → **DownloadService** → Manager (baixa numa pasta temporária)
+  → PublicDownloads (copia para Download/Peba) → DownloadHistory (grava) → DownloadTracker → ViewModel → Activity
 
 ---
 
@@ -73,10 +89,18 @@ Regra simples: **Activity não chama a biblioteca diretamente**.
 **Como testar:** no YouTube, Compartilhar → **Baixar com Peba** → escolher qualidade → Baixar → sair do app
 e acompanhar pela notificação; tocar em Cancelar na notificação.
 
-## Etapa 4 — Salvar na Galeria/Downloads + histórico
-- [ ] Copiar o arquivo final para `Downloads/Peba` público via `MediaStore`
-- [ ] Banco **Room** com histórico (título, data, caminho, status)
-- [ ] `HistoricoActivity` com `RecyclerView`: abrir, compartilhar, apagar
+## Etapa 4 — Salvar em Downloads + histórico ✅
+- [x] Cada download usa uma pasta temporária própria; o arquivo pronto é copiado para **Download/Peba**
+      pelo `MediaStore` e a pasta temporária é apagada (sobras de downloads interrompidos são limpas ao abrir o app)
+- [x] Banco **Room** com histórico (título, link, data, arquivo, tamanho, tipo, erro)
+- [x] `HistoryActivity` com `RecyclerView`: tocar abre; menu ⋮ com Abrir, Compartilhar, Baixar de novo, Apagar
+- [x] Apagar pergunta: "Apagar arquivo" ou "Só tirar da lista"
+- [x] Arquivo apagado pelo app Arquivos → aviso "Arquivo não encontrado" com opção de tirar da lista
+- [x] Notificação de concluído abre o arquivo; tela principal ganhou botão **Abrir arquivo** e atalho para o histórico
+- [x] Downloads com erro também ficam no histórico (com "Baixar de novo")
+
+**Como testar:** baixar um vídeo → conferir em Arquivos › Downloads › Peba → abrir o histórico (ícone de relógio)
+→ compartilhar e apagar pelo menu ⋮.
 
 ## Etapa 5 — Configurações e manutenção
 - [ ] `ConfiguracoesActivity` (PreferenceFragment): qualidade padrão, formato padrão

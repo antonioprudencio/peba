@@ -9,12 +9,15 @@ sealed interface DownloadProgress {
     data object Idle : DownloadProgress
     data class Preparing(val title: String) : DownloadProgress
     data class Downloading(val title: String, val percent: Int, val etaSeconds: Long) : DownloadProgress
-    data class Done(val title: String, val folderPath: String) : DownloadProgress
+    /** Baixou; copiando para Downloads/Peba. */
+    data class Saving(val title: String) : DownloadProgress
+    /** [fileUri] é o arquivo em Downloads/Peba (content://...); [fileName] é o nome dele. */
+    data class Done(val title: String, val fileUri: String, val fileName: String, val mimeType: String) : DownloadProgress
     data class Failed(val title: String, val message: String) : DownloadProgress
 
     /** true enquanto há um download rodando. */
     val isActive: Boolean
-        get() = this is Preparing || this is Downloading
+        get() = this is Preparing || this is Downloading || this is Saving
 }
 
 /**
