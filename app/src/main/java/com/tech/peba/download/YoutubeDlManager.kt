@@ -2,8 +2,10 @@ package com.tech.peba.download
 
 import android.content.Context
 import android.os.Environment
+import android.util.Log
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.mapper.VideoInfo
 import kotlinx.coroutines.Dispatchers
@@ -26,18 +28,41 @@ class YoutubeDlManager(context: Context) {
     val downloadDir: File =
         File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "peba")
 
+    private val prefs = appContext.getSharedPreferences("youtube_dl", Context.MODE_PRIVATE)
+
     /**
-     * Prepara o Python/yt-dlp e o ffmpeg. Na primeira execução extrai arquivos
-     * e pode levar alguns segundos, por isso roda fora da thread principal.
+     * Prepara o Python/yt-dlp e o ffmpeg e, no máximo uma vez por dia, atualiza o yt-dlp.
+     * Na primeira execução extrai arquivos e pode levar alguns segundos,
+     * por isso roda fora da thread principal.
      */
     suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
         initMutex.withLock {
             if (initialized) return@withLock
             YoutubeDL.getInstance().init(appContext)
             FFmpeg.getInstance().init(appContext)
+            updateIfDue()
             initialized = true
         }
     }
+
+    /**
+     * Os sites (principalmente o YouTube) mudam com frequência, e um yt-dlp antigo
+     * passa a receber "HTTP Error 403". Por isso baixamos a versão estável mais nova.
+     * Sem internet a atualização falha em silêncio e o app usa a versão que já tem.
+     */
+    private fun updateIfDue() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_LAST_UPDATE, 0) < UPDATE_INTERVAL_MS) return
+        try {
+            YoutubeDL.getInstance().updateYoutubeDL(appContext, YoutubeDL.UpdateChannel._STABLE)
+            prefs.edit().putLong(KEY_LAST_UPDATE, now).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Não foi possível atualizar o yt-dlp", e)
+        }
+    }
+
+    /** Versão do yt-dlp em uso (ex.: "2026.11.20"). */
+    fun ytDlpVersion(): String? = YoutubeDL.getInstance().versionName(appContext)
 
     /** Busca título, duração, miniatura e qualidades disponíveis, sem baixar o vídeo. */
     suspend fun fetchDetails(url: String): VideoDetails = withContext(Dispatchers.IO) {
@@ -45,7 +70,11 @@ class YoutubeDlManager(context: Context) {
         val request = YoutubeDLRequest(url).apply {
             addOption("--no-playlist")
         }
-        val info = YoutubeDL.getInstance().getInfo(request)
+        val info = try {
+            YoutubeDL.getInstance().getInfo(request)
+        } catch (e: YoutubeDLException) {
+            throw YoutubeDLException(shortErrorMessage(e.message))
+        }
         VideoDetails(
             url = url,
             title = info.title ?: info.fulltitle ?: url,
@@ -79,10 +108,24 @@ class YoutubeDlManager(context: Context) {
             applyOption(option)
         }
 
-        YoutubeDL.getInstance().execute(request, processId) { progress, eta, _ ->
-            onProgress(progress, eta)
+        try {
+            YoutubeDL.getInstance().execute(request, processId) { progress, eta, _ ->
+                onProgress(progress, eta)
+            }
+        } catch (e: YoutubeDLException) {
+            throw YoutubeDLException(shortErrorMessage(e.message))
         }
         downloadDir
+    }
+
+    /**
+     * O yt-dlp devolve avisos (WARNING) misturados com o erro. Para o usuário,
+     * só interessa a linha "ERROR: ...", sem o prefixo.
+     */
+    private fun shortErrorMessage(raw: String?): String {
+        val lines = raw.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val error = lines.lastOrNull { it.startsWith("ERROR:") }?.removePrefix("ERROR:")?.trim()
+        return error ?: lines.lastOrNull() ?: "Erro desconhecido"
     }
 
     /** Interrompe o download em andamento com este [processId]. */
@@ -138,5 +181,11 @@ class YoutubeDlManager(context: Context) {
             add(DownloadOption.AudioMp3)
             add(DownloadOption.AudioM4a)
         }
+    }
+
+    private companion object {
+        const val TAG = "YoutubeDlManager"
+        const val KEY_LAST_UPDATE = "last_update"
+        const val UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
     }
 }

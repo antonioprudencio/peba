@@ -1,12 +1,17 @@
 package com.tech.peba.ui.main
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.ArrayAdapter
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
@@ -17,12 +22,15 @@ import coil3.load
 import com.tech.peba.R
 import com.tech.peba.databinding.ActivityMainBinding
 import com.tech.peba.download.DownloadOption
+import com.tech.peba.download.DownloadProgress
 import com.tech.peba.download.VideoDetails
 import kotlinx.coroutines.launch
 
 /**
  * Tela principal. Responsabilidade: desenhar o [MainUiState] e repassar cliques
  * ao [MainViewModel]. Nenhuma regra de negócio fica aqui.
+ *
+ * Também recebe links enviados pelo menu "Compartilhar" de outros apps.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -31,6 +39,12 @@ class MainActivity : AppCompatActivity() {
 
     /** Vídeo desenhado por último, para não recarregar miniatura e lista à toa. */
     private var shownVideo: VideoDetails? = null
+
+    /** Pede permissão de notificação (Android 13+). O download começa com ou sem permissão. */
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            viewModel.onDownloadClicked()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +59,22 @@ class MainActivity : AppCompatActivity() {
                 viewModel.state.collect(::render)
             }
         }
+
+        // Só na primeira criação: ao girar a tela o link já foi tratado
+        if (savedInstanceState == null) handleSharedLink(intent)
+    }
+
+    /** Chamado quando a tela já está aberta e chega um novo link (launchMode="singleTop"). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleSharedLink(intent)
+    }
+
+    private fun handleSharedLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val url = viewModel.onTextShared(text) ?: return
+        binding.inputUrl.setText(url)
     }
 
     private fun setupListeners() {
@@ -66,21 +96,29 @@ class MainActivity : AppCompatActivity() {
             shownVideo?.options?.getOrNull(position)?.let(viewModel::onOptionSelected)
         }
         binding.buttonDownload.setOnClickListener {
-            viewModel.onDownloadClicked()
+            if (needsNotificationPermission()) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.onDownloadClicked()
+            }
         }
         binding.buttonCancel.setOnClickListener {
             viewModel.onCancelClicked()
         }
     }
 
+    private fun needsNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+
     private fun render(state: MainUiState) {
-        val busy = state.isBusy
-        binding.inputUrl.isEnabled = !busy
-        binding.buttonFetch.isEnabled = !busy
-        binding.layoutQuality.isEnabled = !busy
-        binding.buttonDownload.isEnabled = !busy
-        binding.buttonCancel.visibility =
-            if (state.status is Status.Preparing || state.status is Status.Downloading) View.VISIBLE else View.GONE
+        // Durante um download dá para buscar o próximo vídeo; só a busca trava os campos
+        binding.inputUrl.isEnabled = !state.isLoadingInfo
+        binding.buttonFetch.isEnabled = !state.isLoadingInfo
+        binding.layoutQuality.isEnabled = !state.isLoadingInfo
+        binding.buttonDownload.isEnabled = state.canDownload
+        binding.buttonCancel.visibility = if (state.download.isActive) View.VISIBLE else View.GONE
 
         renderVideo(state.video)
         binding.inputQuality.setText(state.selectedOption.label(), false)
@@ -99,34 +137,40 @@ class MainActivity : AppCompatActivity() {
         binding.textVideoMeta.text = listOfNotNull(video.uploader, formatTime(video.durationSeconds.toLong()))
             .joinToString(" · ")
         binding.imageThumbnail.load(video.thumbnailUrl)
-
-        val labels = video.options.map { it.label() }
-        binding.inputQuality.setSimpleItems(labels.toTypedArray())
+        binding.inputQuality.setSimpleItems(video.options.map { it.label() }.toTypedArray())
     }
 
     private fun renderStatus(state: MainUiState) {
-        val status = state.status
-        binding.progress.visibility = if (state.isBusy) View.VISIBLE else View.INVISIBLE
+        val download = state.download
+        val showProgress = state.isLoadingInfo || download.isActive
+        binding.progress.visibility = if (showProgress) View.VISIBLE else View.INVISIBLE
 
-        binding.textStatus.text = when (status) {
-            Status.Idle ->
-                getString(if (state.video == null) R.string.status_idle else R.string.status_ready)
-            Status.LoadingInfo -> {
+        // A busca (ou o erro dela) aparece primeiro; senão, mostra o download
+        binding.textStatus.text = when {
+            state.isLoadingInfo -> {
                 binding.progress.isIndeterminate = true
                 getString(R.string.status_loading_info)
             }
-            Status.Preparing -> {
-                binding.progress.isIndeterminate = true
-                getString(R.string.status_preparing)
-            }
-            is Status.Downloading -> {
-                binding.progress.isIndeterminate = false
-                binding.progress.setProgressCompat(status.percent, true)
-                getString(R.string.status_downloading, status.percent, formatTime(status.etaSeconds))
-            }
-            is Status.Done -> getString(R.string.status_done, status.folderPath)
-            is Status.Error -> getString(R.string.status_error, status.message)
+            state.infoError != null -> getString(R.string.status_error, state.infoError)
+            else -> downloadText(download, hasVideo = state.video != null)
         }
+    }
+
+    private fun downloadText(download: DownloadProgress, hasVideo: Boolean): String = when (download) {
+        DownloadProgress.Idle ->
+            getString(if (hasVideo) R.string.status_ready else R.string.status_idle)
+        is DownloadProgress.Preparing -> {
+            binding.progress.isIndeterminate = true
+            getString(R.string.status_preparing) + "\n" + getString(R.string.status_background_hint)
+        }
+        is DownloadProgress.Downloading -> {
+            binding.progress.isIndeterminate = false
+            binding.progress.setProgressCompat(download.percent, true)
+            getString(R.string.status_downloading, download.title, download.percent, formatTime(download.etaSeconds)) +
+                "\n" + getString(R.string.status_background_hint)
+        }
+        is DownloadProgress.Done -> getString(R.string.status_done, download.title, download.folderPath)
+        is DownloadProgress.Failed -> getString(R.string.status_error, download.message)
     }
 
     /** Texto mostrado no seletor para cada opção. */

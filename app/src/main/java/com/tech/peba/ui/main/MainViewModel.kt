@@ -6,107 +6,111 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tech.peba.PebaApp
 import com.tech.peba.download.DownloadOption
+import com.tech.peba.download.DownloadService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
- * Regras da tela principal. Sobrevive à rotação da tela, então a busca e o
- * download não são perdidos quando a Activity é recriada.
+ * Regras da tela principal.
  *
  * Fluxo: colar link → [onFetchClicked] → escolher qualidade → [onDownloadClicked].
+ * O download em si roda no [DownloadService]; aqui só pedimos para começar/cancelar
+ * e acompanhamos o progresso pelo DownloadTracker.
  */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val youtubeDl = (application as PebaApp).youtubeDl
+    private val app = application as PebaApp
+    private val youtubeDl = app.youtubeDl
+    private val tracker = app.downloadTracker
 
-    private val _state = MutableStateFlow(MainUiState())
-    val state: StateFlow<MainUiState> = _state.asStateFlow()
+    /** Parte do estado que pertence só à tela (busca e escolha de qualidade). */
+    private val screen = MutableStateFlow(MainUiState())
 
-    private var job: Job? = null
-    private var currentProcessId: String? = null
+    /** Estado da tela + progresso do download, juntos. */
+    val state: StateFlow<MainUiState> =
+        combine(screen, tracker.state) { screen, download -> screen.copy(download = download) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, MainUiState(download = tracker.state.value))
+
+    private var fetchJob: Job? = null
 
     /** Busca título, miniatura e qualidades do link digitado. */
     fun onFetchClicked(rawUrl: String) {
         val url = rawUrl.trim()
         if (!isValidUrl(url)) {
-            setStatus(Status.Error("Link inválido"))
+            screen.update { it.copy(infoError = "Link inválido") }
             return
         }
-        if (job?.isActive == true) return
+        if (fetchJob?.isActive == true) return
 
-        _state.value = MainUiState(status = Status.LoadingInfo)
-        job = viewModelScope.launch {
+        tracker.clearFinished()
+        screen.value = MainUiState(isLoadingInfo = true)
+        fetchJob = viewModelScope.launch {
             try {
                 val video = youtubeDl.fetchDetails(url)
-                _state.update {
-                    it.copy(video = video, selectedOption = video.options.first(), status = Status.Idle)
+                screen.update {
+                    it.copy(video = video, selectedOption = video.options.first(), isLoadingInfo = false)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                setStatus(Status.Error(e.message ?: "Não foi possível ler o vídeo"))
+                screen.update {
+                    it.copy(isLoadingInfo = false, infoError = e.message ?: "Não foi possível ler o vídeo")
+                }
             }
         }
+    }
+
+    /** Recebeu um texto pelo menu Compartilhar. Retorna o link encontrado (ou null). */
+    fun onTextShared(text: String): String? {
+        val url = extractFirstUrl(text) ?: return null
+        onFetchClicked(url)
+        return url
     }
 
     /** O usuário editou o link: as informações antigas não valem mais. */
     fun onUrlChanged(rawUrl: String) {
-        val video = _state.value.video ?: return
-        if (rawUrl.trim() != video.url && !_state.value.isBusy) {
-            _state.value = MainUiState()
+        val current = screen.value
+        val video = current.video ?: return
+        if (rawUrl.trim() != video.url && !current.isLoadingInfo) {
+            screen.value = MainUiState()
         }
     }
 
     fun onOptionSelected(option: DownloadOption) {
-        _state.update { it.copy(selectedOption = option) }
+        screen.update { it.copy(selectedOption = option) }
     }
 
     fun onDownloadClicked() {
-        val current = _state.value
+        val current = state.value
         val video = current.video ?: return
-        if (job?.isActive == true) return
+        if (!current.canDownload) return
 
-        val processId = UUID.randomUUID().toString()
-        currentProcessId = processId
-        setStatus(Status.Preparing)
-
-        job = viewModelScope.launch {
-            try {
-                val folder = youtubeDl.download(video.url, current.selectedOption, processId) { percent, eta ->
-                    if (isStillActive(processId)) {
-                        setStatus(Status.Downloading(percent.toInt().coerceIn(0, 100), eta))
-                    }
-                }
-                if (isStillActive(processId)) setStatus(Status.Done(folder.absolutePath))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Se o usuário cancelou, o erro do processo encerrado é ignorado
-                if (isStillActive(processId)) {
-                    setStatus(Status.Error(e.message ?: "Erro desconhecido"))
-                }
-            } finally {
-                if (isStillActive(processId)) currentProcessId = null
-            }
-        }
+        screen.update { it.copy(infoError = null) }
+        DownloadService.start(app, video.url, video.title, current.selectedOption)
     }
 
     fun onCancelClicked() {
-        val processId = currentProcessId ?: return
-        currentProcessId = null
-        youtubeDl.cancel(processId)
-        setStatus(Status.Idle)
+        DownloadService.cancel(app)
     }
 
-    private fun setStatus(status: Status) = _state.update { it.copy(status = status) }
-
-    private fun isStillActive(processId: String) = currentProcessId == processId
-
     private fun isValidUrl(url: String) = Patterns.WEB_URL.matcher(url).matches()
+
+    /** Outros apps costumam compartilhar "Olha esse vídeo: https://...". Pega só o link. */
+    private fun extractFirstUrl(text: String): String? {
+        // Prefere links com http(s)://; se não houver, aceita algo como "youtu.be/abc"
+        HTTP_LINK.find(text)?.let { return it.value }
+        val matcher = Patterns.WEB_URL.matcher(text)
+        return if (matcher.find()) matcher.group() else null
+    }
+
+    private companion object {
+        val HTTP_LINK = Regex("""https?://\S+""")
+    }
 }

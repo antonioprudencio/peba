@@ -27,4 +27,24 @@ sealed interface DownloadOption {
 
     /** Só o áudio, em M4A (sem perda de qualidade na maioria dos sites). */
     data object AudioM4a : DownloadOption
+
+    /** Texto curto que representa a opção, para enviar dentro de um Intent. */
+    val key: String
+        get() = when (this) {
+            BestVideo -> "best"
+            is Video -> "video:$height"
+            AudioMp3 -> "mp3"
+            AudioM4a -> "m4a"
+        }
+
+    companion object {
+        /** Faz o caminho inverso de [key]. Retorna null se o texto não for reconhecido. */
+        fun fromKey(key: String?): DownloadOption? = when {
+            key == "best" -> BestVideo
+            key == "mp3" -> AudioMp3
+            key == "m4a" -> AudioM4a
+            key != null && key.startsWith("video:") -> key.removePrefix("video:").toIntOrNull()?.let(::Video)
+            else -> null
+        }
+    }
 }

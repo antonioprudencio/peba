@@ -22,18 +22,24 @@ o motor do **youtube-dl**.
 
 ```
 com.tech.peba
-├── PebaApp.kt                  Application (ponto de entrada do processo)
+├── PebaApp.kt                  Application: cria as dependências e prepara o yt-dlp ao abrir
 ├── download/
 │   ├── YoutubeDlManager.kt     Única classe que conversa com a biblioteca youtube-dl
-│   └── VideoDetails.kt         Dados do vídeo e opções de download (modelos do app)
+│   ├── VideoDetails.kt         Dados do vídeo e opções de download (modelos do app)
+│   ├── DownloadService.kt      Serviço em primeiro plano que faz o download
+│   ├── DownloadNotifications.kt Notificações de progresso, concluído e erro
+│   └── DownloadTracker.kt      Estado do download, compartilhado entre serviço e telas
 └── ui/
     └── main/
-        ├── MainActivity.kt     Só desenha a tela e repassa cliques
-        ├── MainViewModel.kt    Regras da tela (validar URL, iniciar download)
-        └── MainUiState.kt      Estados possíveis da tela
+        ├── MainActivity.kt     Só desenha a tela, repassa cliques e recebe links compartilhados
+        ├── MainViewModel.kt    Regras da tela (validar URL, buscar, pedir download ao serviço)
+        └── MainUiState.kt      Estado da tela
 ```
 
-Regra simples: **Activity não chama a biblioteca diretamente**. Activity → ViewModel → Manager.
+Regra simples: **Activity não chama a biblioteca diretamente**.
+
+- Buscar informações: Activity → ViewModel → Manager
+- Baixar: Activity → ViewModel → **DownloadService** → Manager → DownloadTracker → ViewModel → Activity
 
 ---
 
@@ -55,11 +61,17 @@ Regra simples: **Activity não chama a biblioteca diretamente**. Activity → Vi
 
 **Como testar:** colar um link → Buscar → escolher "Só áudio (MP3)" → Baixar → deve aparecer um `.mp3`.
 
-## Etapa 3 — Download em segundo plano + compartilhar
-- [ ] `DownloadService` (Foreground Service) com notificação de progresso
-- [ ] Download continua com o app fechado
-- [ ] Receber links pelo menu **Compartilhar** de outros apps (`ACTION_SEND` → `MainActivity`)
-- [ ] Permissão de notificação (Android 13+)
+## Etapa 3 — Download em segundo plano + compartilhar ✅
+- [x] `DownloadService` (serviço em primeiro plano, tipo `dataSync`) com notificação de progresso e botão **Cancelar**
+- [x] Download continua com o app fechado; ao reabrir, a tela mostra o progresso atual
+- [x] Receber links pelo menu **Compartilhar** de outros apps (`ACTION_SEND` → `MainActivity`), mesmo com texto junto
+- [x] Permissão de notificação (Android 13+) pedida no primeiro "Baixar"; sem ela o download funciona igual
+- [x] Atualização automática do yt-dlp (no máximo 1 vez por dia, ao abrir o app) — adiantada da Etapa 5,
+      porque o yt-dlp que vem na biblioteca já estava velho e o YouTube recusava com `HTTP Error 403`
+- [x] Mensagem de erro curta (só a linha `ERROR:` do yt-dlp)
+
+**Como testar:** no YouTube, Compartilhar → **Baixar com Peba** → escolher qualidade → Baixar → sair do app
+e acompanhar pela notificação; tocar em Cancelar na notificação.
 
 ## Etapa 4 — Salvar na Galeria/Downloads + histórico
 - [ ] Copiar o arquivo final para `Downloads/Peba` público via `MediaStore`
@@ -68,7 +80,7 @@ Regra simples: **Activity não chama a biblioteca diretamente**. Activity → Vi
 
 ## Etapa 5 — Configurações e manutenção
 - [ ] `ConfiguracoesActivity` (PreferenceFragment): qualidade padrão, formato padrão
-- [ ] Botão **Atualizar yt-dlp** (`YoutubeDL.updateYoutubeDL`) — sites mudam e o motor precisa de atualização
+- [ ] Botão **Atualizar yt-dlp agora** e mostrar a versão em uso (a atualização diária automática já existe)
 - [ ] Fila com vários downloads simultâneos
 
 ## Etapa 6 — Acabamento e publicação
