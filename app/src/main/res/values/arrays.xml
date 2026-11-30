@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opções das listas da tela de Configurações. Os "values" são o que fica salvo. -->
+<resources>
+    <string-array name="quality_labels">
+        <item>Melhor qualidade</item>
+        <item>1080p</item>
+        <item>720p</item>
+        <item>480p</item>
+        <item>360p</item>
+        <item>Só áudio (MP3)</item>
+        <item>Só áudio (M4A)</item>
+    </string-array>
+    <!-- Mesmo formato de DownloadOption.key -->
+    <string-array name="quality_values">
+        <item>best</item>
+        <item>video:1080</item>
+        <item>video:720</item>
+        <item>video:480</item>
+        <item>video:360</item>
+        <item>mp3</item>
+        <item>m4a</item>
+    </string-array>
+
+    <string-array name="parallel_labels">
+        <item>1 por vez</item>
+        <item>2 ao mesmo tempo</item>
+        <item>3 ao mesmo tempo</item>
+    </string-array>
+    <string-array name="parallel_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+</resources>

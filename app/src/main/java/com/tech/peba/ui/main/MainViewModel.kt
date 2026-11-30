@@ -21,22 +21,28 @@ import kotlinx.coroutines.launch
  * Regras da tela principal.
  *
  * Fluxo: colar link → [onFetchClicked] → escolher qualidade → [onDownloadClicked].
- * O download em si roda no [DownloadService]; aqui só pedimos para começar/cancelar
- * e acompanhamos o progresso pelo DownloadTracker.
+ * O download em si roda no [DownloadService]; aqui só colocamos pedidos na fila,
+ * cancelamos e acompanhamos o progresso pelo DownloadTracker.
  */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as PebaApp
     private val youtubeDl = app.youtubeDl
     private val tracker = app.downloadTracker
+    private val settings = app.settings
 
     /** Parte do estado que pertence só à tela (busca e escolha de qualidade). */
     private val screen = MutableStateFlow(MainUiState())
 
-    /** Estado da tela + progresso do download, juntos. */
+    /** Estado da tela + fila + último resultado, juntos. */
     val state: StateFlow<MainUiState> =
-        combine(screen, tracker.state) { screen, download -> screen.copy(download = download) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, MainUiState(download = tracker.state.value))
+        combine(screen, tracker.queue, tracker.lastResult) { screen, queue, result ->
+            screen.copy(queue = queue, lastResult = result)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            MainUiState(queue = tracker.queue.value, lastResult = tracker.lastResult.value),
+        )
 
     private var fetchJob: Job? = null
 
@@ -49,13 +55,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (fetchJob?.isActive == true) return
 
-        tracker.clearFinished()
+        tracker.clearResult()
         screen.value = MainUiState(isLoadingInfo = true)
         fetchJob = viewModelScope.launch {
             try {
                 val video = youtubeDl.fetchDetails(url)
                 screen.update {
-                    it.copy(video = video, selectedOption = video.options.first(), isLoadingInfo = false)
+                    it.copy(
+                        video = video,
+                        // Já vem marcada a qualidade padrão das Configurações
+                        selectedOption = settings.preferredOption(video.options),
+                        isLoadingInfo = false,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -84,20 +95,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onOptionSelected(option: DownloadOption) {
-        screen.update { it.copy(selectedOption = option) }
+        screen.update { it.copy(selectedOption = option, justQueued = false) }
     }
 
+    /** Coloca o vídeo na fila. Dá para buscar outro e colocar na fila também. */
     fun onDownloadClicked() {
         val current = state.value
         val video = current.video ?: return
         if (!current.canDownload) return
 
-        screen.update { it.copy(infoError = null) }
-        DownloadService.start(app, video.url, video.title, current.selectedOption)
+        tracker.clearResult()
+        screen.update { it.copy(infoError = null, justQueued = true) }
+        DownloadService.enqueue(app, video.url, video.title, current.selectedOption)
     }
 
-    fun onCancelClicked() {
-        DownloadService.cancel(app)
+    fun onCancelClicked(downloadId: String) {
+        DownloadService.cancel(app, downloadId)
     }
 
     private fun isValidUrl(url: String) = Patterns.WEB_URL.matcher(url).matches()

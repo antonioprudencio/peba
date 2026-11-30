@@ -23,10 +23,11 @@ import coil3.load
 import com.tech.peba.R
 import com.tech.peba.databinding.ActivityMainBinding
 import com.tech.peba.download.DownloadOption
-import com.tech.peba.download.DownloadProgress
+import com.tech.peba.download.DownloadResult
 import com.tech.peba.download.VideoDetails
 import com.tech.peba.storage.FileActions
 import com.tech.peba.ui.history.HistoryActivity
+import com.tech.peba.ui.settings.SettingsActivity
 import kotlinx.coroutines.launch
 
 /**
@@ -40,8 +41,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
 
+    private val queueAdapter = QueueAdapter(
+        label = { it.option.label() },
+        formatTime = ::formatTime,
+        onCancel = { viewModel.onCancelClicked(it.id) },
+    )
+
     /** Vídeo desenhado por último, para não recarregar miniatura e lista à toa. */
     private var shownVideo: VideoDetails? = null
+
+    /** Tamanho da fila no último desenho, para rolar até ela quando um item entra. */
+    private var shownQueueSize = 0
 
     /** Pede permissão de notificação (Android 13+). O download começa com ou sem permissão. */
     private val notificationPermission =
@@ -55,6 +65,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBarPadding()
+        binding.listQueue.adapter = queueAdapter
+        binding.listQueue.itemAnimator = null // a lista muda várias vezes por segundo; sem piscar
         setupListeners()
 
         lifecycleScope.launch {
@@ -105,14 +117,14 @@ class MainActivity : AppCompatActivity() {
                 viewModel.onDownloadClicked()
             }
         }
-        binding.buttonCancel.setOnClickListener {
-            viewModel.onCancelClicked()
-        }
         binding.buttonHistory.setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
+        binding.buttonSettings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
         binding.buttonOpen.setOnClickListener {
-            val done = viewModel.state.value.download as? DownloadProgress.Done ?: return@setOnClickListener
+            val done = viewModel.state.value.lastResult as? DownloadResult.Done ?: return@setOnClickListener
             FileActions.open(this, done.fileUri.toUri(), done.mimeType)
         }
     }
@@ -123,22 +135,19 @@ class MainActivity : AppCompatActivity() {
             PackageManager.PERMISSION_GRANTED
 
     private fun render(state: MainUiState) {
-        // Durante um download dá para buscar o próximo vídeo; só a busca trava os campos
+        // Só a busca trava os campos; dá para buscar o próximo vídeo durante os downloads
         binding.inputUrl.isEnabled = !state.isLoadingInfo
         binding.buttonFetch.isEnabled = !state.isLoadingInfo
         binding.layoutQuality.isEnabled = !state.isLoadingInfo
         binding.buttonDownload.isEnabled = state.canDownload
-        binding.buttonCancel.visibility = if (state.download.isActive) View.VISIBLE else View.GONE
-        val showOpen = state.download is DownloadProgress.Done && !state.isLoadingInfo
-        if (showOpen && binding.buttonOpen.visibility != View.VISIBLE) {
-            // Acabou de terminar: rola até o fim para o botão "Abrir arquivo" aparecer
-            binding.root.post { binding.root.fullScroll(View.FOCUS_DOWN) }
-        }
-        binding.buttonOpen.visibility = if (showOpen) View.VISIBLE else View.GONE
+        binding.progress.visibility = if (state.isLoadingInfo) View.VISIBLE else View.INVISIBLE
+        binding.buttonOpen.visibility =
+            if (state.lastResult is DownloadResult.Done && !state.isLoadingInfo) View.VISIBLE else View.GONE
 
         renderVideo(state.video)
         binding.inputQuality.setText(state.selectedOption.label(), false)
-        renderStatus(state)
+        binding.textStatus.text = statusText(state)
+        renderQueue(state)
     }
 
     private fun renderVideo(video: VideoDetails?) {
@@ -156,44 +165,34 @@ class MainActivity : AppCompatActivity() {
         binding.inputQuality.setSimpleItems(video.options.map { it.label() }.toTypedArray())
     }
 
-    private fun renderStatus(state: MainUiState) {
-        val download = state.download
-        val showProgress = state.isLoadingInfo || download.isActive
-        binding.progress.visibility = if (showProgress) View.VISIBLE else View.INVISIBLE
+    private fun renderQueue(state: MainUiState) {
+        val queue = state.queue
+        binding.sectionQueue.visibility = if (queue.isEmpty()) View.GONE else View.VISIBLE
+        binding.textQueueTitle.text = getString(R.string.queue_title, queue.size)
+        queueAdapter.submitList(queue)
 
-        // A busca (ou o erro dela) aparece primeiro; senão, mostra o download
-        binding.textStatus.text = when {
-            state.isLoadingInfo -> {
-                binding.progress.isIndeterminate = true
-                getString(R.string.status_loading_info)
-            }
+        // Entrou um item novo na fila: rola até o fim para o usuário ver
+        if (queue.size > shownQueueSize) {
+            binding.root.post { binding.root.fullScroll(View.FOCUS_DOWN) }
+        }
+        shownQueueSize = queue.size
+    }
+
+    /** Mensagem abaixo do cartão. A busca (ou o erro dela) tem prioridade. */
+    private fun statusText(state: MainUiState): String {
+        val result = state.lastResult
+        return when {
+            state.isLoadingInfo -> getString(R.string.status_loading_info)
             state.infoError != null -> getString(R.string.status_error, state.infoError)
-            else -> downloadText(download, hasVideo = state.video != null)
+            result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.fileName)
+            result is DownloadResult.Failed -> getString(R.string.status_failed, result.title, result.message)
+            state.justQueued -> getString(R.string.status_queued) + "\n" + getString(R.string.status_background_hint)
+            state.video != null -> getString(R.string.status_ready)
+            else -> getString(R.string.status_idle)
         }
     }
 
-    private fun downloadText(download: DownloadProgress, hasVideo: Boolean): String = when (download) {
-        DownloadProgress.Idle ->
-            getString(if (hasVideo) R.string.status_ready else R.string.status_idle)
-        is DownloadProgress.Preparing -> {
-            binding.progress.isIndeterminate = true
-            getString(R.string.status_preparing) + "\n" + getString(R.string.status_background_hint)
-        }
-        is DownloadProgress.Downloading -> {
-            binding.progress.isIndeterminate = false
-            binding.progress.setProgressCompat(download.percent, true)
-            getString(R.string.status_downloading, download.title, download.percent, formatTime(download.etaSeconds)) +
-                "\n" + getString(R.string.status_background_hint)
-        }
-        is DownloadProgress.Saving -> {
-            binding.progress.isIndeterminate = true
-            getString(R.string.status_saving)
-        }
-        is DownloadProgress.Done -> getString(R.string.status_done, download.title, download.fileName)
-        is DownloadProgress.Failed -> getString(R.string.status_error, download.message)
-    }
-
-    /** Texto mostrado no seletor para cada opção. */
+    /** Texto mostrado no seletor e na fila para cada opção. */
     private fun DownloadOption.label(): String = when (this) {
         DownloadOption.BestVideo -> getString(R.string.option_best)
         is DownloadOption.Video -> getString(R.string.option_video, height)

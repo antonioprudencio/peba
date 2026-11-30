@@ -9,7 +9,9 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.tech.peba.PebaApp
+import com.tech.peba.R
 import com.tech.peba.history.DownloadHistory
+import com.tech.peba.settings.AppSettings
 import com.tech.peba.storage.PublicDownloads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -21,11 +23,16 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * Serviço em primeiro plano que faz o download. Ele continua rodando mesmo
- * com o app fechado e mostra uma notificação com o progresso.
+ * Serviço em primeiro plano que cuida da **fila de downloads**. Continua rodando com o
+ * app fechado e mostra uma notificação com o resumo da fila.
  *
- * Para usar, chame [start] ou [cancel]; não crie Intents na mão.
- * Por enquanto baixa um vídeo por vez (a fila fica para a Etapa 5).
+ * Funcionamento:
+ * 1. [enqueue] coloca um pedido na fila (estado "esperando").
+ * 2. [startNextDownloads] inicia quantos couberem no limite das Configurações.
+ * 3. Cada download baixa → copia para Downloads/Peba → grava no histórico → sai da fila.
+ * 4. Quando a fila esvazia, o serviço se encerra.
+ *
+ * Para usar, chame [enqueue] ou [cancel]; não crie Intents na mão.
  */
 class DownloadService : Service() {
 
@@ -35,12 +42,14 @@ class DownloadService : Service() {
     private lateinit var notifications: DownloadNotifications
     private lateinit var publicDownloads: PublicDownloads
     private lateinit var history: DownloadHistory
+    private lateinit var settings: AppSettings
 
-    private var job: Job? = null
+    /** Downloads rodando agora, pelo id. Só é usado na thread principal. */
+    private val jobs = mutableMapOf<String, Job>()
 
-    /** Identifica o download atual. Fica null quando o usuário cancela. */
+    /** Último conteúdo da notificação, para não reenviar a mesma coisa várias vezes por segundo. */
     @Volatile
-    private var currentProcessId: String? = null
+    private var lastSummary: Summary? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -50,94 +59,118 @@ class DownloadService : Service() {
         notifications = DownloadNotifications(this)
         publicDownloads = app.publicDownloads
         history = app.history
+        settings = app.settings
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startDownload(intent)
-            ACTION_CANCEL -> cancelDownload()
+            ACTION_ENQUEUE -> {
+                addToQueue(intent)
+                // Depois de startForegroundService, o Android exige startForeground em poucos segundos
+                val summary = summary(tracker.queue.value)
+                ServiceCompat.startForeground(
+                    this, DownloadNotifications.ID_PROGRESS,
+                    notifications.progress(summary.title, summary.text, summary.percent), foregroundType(),
+                )
+                startNextDownloads()
+            }
+            ACTION_CANCEL -> intent.getStringExtra(EXTRA_ID)?.let(::cancelOne)
+            ACTION_CANCEL_ALL -> cancelAll()
         }
+        stopIfIdle()
         // Se o sistema matar o serviço, não recomeça sozinho
         return START_NOT_STICKY
     }
 
-    private fun startDownload(intent: Intent) {
-        val url = intent.getStringExtra(EXTRA_URL)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: url.orEmpty()
-        val option = DownloadOption.fromKey(intent.getStringExtra(EXTRA_OPTION))
+    private fun addToQueue(intent: Intent) {
+        val url = intent.getStringExtra(EXTRA_URL) ?: return
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: url
+        val option = DownloadOption.fromKey(intent.getStringExtra(EXTRA_OPTION)) ?: return
 
-        // Depois de startForegroundService, o Android exige startForeground em poucos segundos
-        ServiceCompat.startForeground(this, DownloadNotifications.ID_PROGRESS, notifications.progress(title, null), foregroundType())
+        // Toque duplo em "Baixar": não enfileira o mesmo pedido duas vezes
+        if (tracker.queue.value.any { it.url == url && it.option == option }) return
 
-        if (job?.isActive == true) return // já existe um download rodando
-        if (url == null || option == null) {
-            stopService()
-            return
+        tracker.add(QueuedDownload(id = UUID.randomUUID().toString(), url = url, title = title, option = option))
+    }
+
+    /** Inicia os próximos da fila até atingir o limite de downloads simultâneos. */
+    private fun startNextDownloads() {
+        while (tracker.runningCount() < settings.maxParallelDownloads) {
+            val next = tracker.nextWaiting() ?: break
+            tracker.setState(next.id, QueueState.Preparing)
+            jobs[next.id] = scope.launch { runDownload(next) }
         }
+        updateSummaryNotification()
+    }
 
-        val processId = UUID.randomUUID().toString()
-        currentProcessId = processId
-        notifications.clearResult()
-        tracker.update(DownloadProgress.Preparing(title))
+    private suspend fun runDownload(item: QueuedDownload) {
+        val id = item.id
+        try {
+            val file = youtubeDl.download(item.url, item.option, id) { progress, eta ->
+                // Chamado numa thread de fundo, várias vezes por segundo
+                if (!tracker.contains(id)) return@download // cancelado
+                tracker.setState(id, QueueState.Downloading(progress.toInt().coerceIn(0, 100), eta))
+                updateSummaryNotification()
+            }
+            if (!tracker.contains(id)) return // cancelado durante o download
 
-        job = scope.launch {
-            try {
-                var lastPercent = -1
-                val file = youtubeDl.download(url, option, processId) { progress, eta ->
-                    if (currentProcessId != processId) return@download
-                    val percent = progress.toInt().coerceIn(0, 100)
-                    tracker.update(DownloadProgress.Downloading(title, percent, eta))
-                    // Atualizar a notificação só quando o número muda, para não sobrecarregar o sistema
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        notifications.showProgress(title, percent)
-                    }
-                }
-                if (currentProcessId == processId) {
-                    // Copia da pasta de trabalho para Download/Peba e anota no histórico
-                    tracker.update(DownloadProgress.Saving(title))
-                    val saved = publicDownloads.publish(file)
-                    history.addDone(title, url, saved)
-                    tracker.update(DownloadProgress.Done(title, saved.uri.toString(), saved.displayName, saved.mimeType))
-                    notifications.showDone(title, saved.uri, saved.mimeType)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Se o usuário cancelou, o erro do processo encerrado é ignorado
-                if (currentProcessId == processId) {
-                    val message = e.message ?: "Erro desconhecido"
-                    tracker.update(DownloadProgress.Failed(title, message))
-                    notifications.showFailed(title, message)
-                    history.addFailed(title, url, message)
-                }
-            } finally {
-                if (currentProcessId == processId) currentProcessId = null
-                youtubeDl.deleteWorkDir(processId) // a cópia em Downloads já foi feita (ou houve erro)
-                stopService()
+            // Copia da pasta de trabalho para Download/Peba e anota no histórico
+            tracker.setState(id, QueueState.Saving)
+            updateSummaryNotification()
+            val saved = publicDownloads.publish(file)
+            history.addDone(item.title, item.url, saved)
+            tracker.setResult(DownloadResult.Done(item.title, saved.uri.toString(), saved.displayName, saved.mimeType))
+            notifications.showDone(id, item.title, saved.uri, saved.mimeType)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Se o usuário cancelou, o erro do processo encerrado é ignorado
+            if (tracker.contains(id)) {
+                val message = e.message ?: getString(R.string.error_unknown)
+                tracker.setResult(DownloadResult.Failed(item.title, message))
+                notifications.showFailed(id, item.title, message)
+                history.addFailed(item.title, item.url, message)
+            }
+        } finally {
+            youtubeDl.deleteWorkDir(id) // a cópia em Downloads já foi feita (ou houve erro/cancelamento)
+            tracker.remove(id)
+            jobs.remove(id)
+            // Abriu uma vaga: começa o próximo da fila ou encerra o serviço.
+            // (Em outra coroutine porque aqui ainda estamos "dentro" do download que terminou.)
+            scope.launch {
+                startNextDownloads()
+                stopIfIdle()
             }
         }
     }
 
-    private fun cancelDownload() {
-        val processId = currentProcessId
-        currentProcessId = null
-        if (processId != null) youtubeDl.cancel(processId) // encerra o processo do yt-dlp
-        job?.cancel() // se ainda estava preparando, nem chega a começar
-        if (tracker.state.value.isActive) tracker.update(DownloadProgress.Idle)
-        if (job?.isActive != true) stopService()
+    /** Cancela um item: se está esperando, só sai da fila; se está rodando, encerra o yt-dlp. */
+    private fun cancelOne(id: String) {
+        tracker.remove(id) // primeiro sai da fila, para o erro do processo encerrado ser ignorado
+        jobs[id]?.let { job ->
+            youtubeDl.cancel(id) // encerra o processo do yt-dlp
+            job.cancel() // se ainda estava preparando, nem chega a começar
+        }
+        updateSummaryNotification()
+    }
+
+    private fun cancelAll() {
+        tracker.queue.value.map { it.id }.forEach(::cancelOne)
+    }
+
+    private fun stopIfIdle() {
+        if (tracker.queue.value.isEmpty() && jobs.isEmpty()) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     /** Android 15+: o sistema avisa quando o tempo máximo do serviço acaba. */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        cancelDownload()
-    }
-
-    private fun stopService() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        cancelAll()
+        stopIfIdle()
     }
 
     override fun onDestroy() {
@@ -145,32 +178,72 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
+    // --- Notificação com o resumo da fila ---
+
+    private data class Summary(val title: String, val text: String, val percent: Int?)
+
+    private fun updateSummaryNotification() {
+        val queue = tracker.queue.value
+        if (queue.isEmpty()) return
+        val summary = summary(queue)
+        if (summary == lastSummary) return // nada mudou de verdade
+        lastSummary = summary
+        notifications.showProgress(summary.title, summary.text, summary.percent)
+    }
+
+    /** Título, texto e porcentagem da notificação. Com vários downloads, mostra a média. */
+    private fun summary(queue: List<QueuedDownload>): Summary {
+        val running = queue.filter { it.state != QueueState.Waiting }
+        val waiting = queue.size - running.size
+        val percents = running.mapNotNull { (it.state as? QueueState.Downloading)?.percent }
+        val percent = if (percents.isEmpty()) null else percents.average().toInt()
+
+        val title = when (running.size) {
+            0 -> getString(R.string.status_preparing)
+            1 -> running.first().title
+            else -> resources.getQuantityString(R.plurals.notification_running, running.size, running.size)
+        }
+        val progressText = if (percent == null) getString(R.string.status_preparing)
+        else getString(R.string.notification_progress, percent)
+        val text = if (waiting > 0) {
+            progressText + " · " + resources.getQuantityString(R.plurals.notification_waiting, waiting, waiting)
+        } else {
+            progressText
+        }
+        return Summary(title, text, percent)
+    }
+
     private fun foregroundType(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
 
     companion object {
-        private const val ACTION_START = "com.tech.peba.action.START_DOWNLOAD"
+        private const val ACTION_ENQUEUE = "com.tech.peba.action.ENQUEUE_DOWNLOAD"
         private const val ACTION_CANCEL = "com.tech.peba.action.CANCEL_DOWNLOAD"
+        private const val ACTION_CANCEL_ALL = "com.tech.peba.action.CANCEL_ALL_DOWNLOADS"
         private const val EXTRA_URL = "url"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_OPTION = "option"
+        private const val EXTRA_ID = "id"
 
-        /** Começa a baixar [url] com a [option] escolhida. */
-        fun start(context: Context, url: String, title: String, option: DownloadOption) {
+        /** Coloca [url] na fila com a [option] escolhida. */
+        fun enqueue(context: Context, url: String, title: String, option: DownloadOption) {
             val intent = Intent(context, DownloadService::class.java)
-                .setAction(ACTION_START)
+                .setAction(ACTION_ENQUEUE)
                 .putExtra(EXTRA_URL, url)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_OPTION, option.key)
             ContextCompat.startForegroundService(context, intent)
         }
 
-        /** Cancela o download em andamento. */
-        fun cancel(context: Context) {
-            context.startService(cancelIntent(context))
+        /** Cancela um download da fila (esperando ou rodando). */
+        fun cancel(context: Context, id: String) {
+            context.startService(
+                Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, id)
+            )
         }
 
-        internal fun cancelIntent(context: Context): Intent =
-            Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL)
+        /** Intent do botão "Cancelar tudo" da notificação. */
+        internal fun cancelAllIntent(context: Context): Intent =
+            Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL_ALL)
     }
 }

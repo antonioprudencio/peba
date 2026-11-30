@@ -6,6 +6,7 @@ import com.tech.peba.download.DownloadTracker
 import com.tech.peba.download.YoutubeDlManager
 import com.tech.peba.history.AppDatabase
 import com.tech.peba.history.DownloadHistory
+import com.tech.peba.settings.AppSettings
 import com.tech.peba.storage.PublicDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,10 @@ import kotlinx.coroutines.launch
  * (Quando o app crescer, este é o lugar para trocar por injeção de dependência, ex.: Hilt.)
  */
 class PebaApp : Application() {
+
+    /** Configurações escolhidas pelo usuário. */
+    lateinit var settings: AppSettings
+        private set
 
     lateinit var youtubeDl: YoutubeDlManager
         private set
@@ -37,7 +42,8 @@ class PebaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        youtubeDl = YoutubeDlManager(this)
+        settings = AppSettings(this)
+        youtubeDl = YoutubeDlManager(this, settings)
         publicDownloads = PublicDownloads(this)
         history = DownloadHistory(AppDatabase.create(this).downloadRecordDao(), publicDownloads)
         DownloadNotifications(this).createChannel()

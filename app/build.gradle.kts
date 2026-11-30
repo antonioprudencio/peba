@@ -57,6 +57,9 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
 
+    // Tela de configurações
+    implementation(libs.androidx.preference.ktx)
+
     // Histórico de downloads (banco de dados local)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

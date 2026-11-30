@@ -52,6 +52,14 @@
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/title_history"
                 app:icon="@drawable/ic_history" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonSettings"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/title_settings"
+                app:icon="@drawable/ic_settings" />
         </LinearLayout>
 
         <!-- 1. Link do vídeo -->
@@ -152,13 +160,13 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 4. Progresso e mensagens -->
+        <!-- 4. Mensagens (busca, "adicionado à fila", último download concluído) -->
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/progress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:max="100"
+            android:indeterminate="true"
             android:visibility="invisible" />
 
         <TextView
@@ -170,7 +178,7 @@
             android:textIsSelectable="true"
             tools:text="@string/status_idle" />
 
-        <!-- Aparece quando o download termina -->
+        <!-- Aparece quando um download termina -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonOpen"
             style="@style/Widget.Material3.Button.TonalButton"
@@ -181,14 +189,32 @@
             android:text="@string/action_open_file"
             android:visibility="gone" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonCancel"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
+        <!-- 5. Fila de downloads (some quando está vazia) -->
+        <LinearLayout
+            android:id="@+id/sectionQueue"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="16dp"
-            android:text="@string/action_cancel"
-            android:visibility="gone" />
+            android:layout_marginTop="24dp"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <TextView
+                android:id="@+id/textQueueTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceTitleMedium"
+                tools:text="Downloads (2)" />
+
+            <!-- nestedScrollingEnabled=false: a tela inteira rola, não só a lista -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/listQueue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:itemCount="2"
+                tools:listitem="@layout/item_queue" />
+        </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

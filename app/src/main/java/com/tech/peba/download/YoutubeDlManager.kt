@@ -2,6 +2,7 @@ package com.tech.peba.download
 
 import android.content.Context
 import android.util.Log
+import com.tech.peba.settings.AppSettings
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -17,7 +18,7 @@ import java.io.File
  * Única classe do app que conversa com a biblioteca youtube-dl (yt-dlp).
  * Se a biblioteca mudar, só este arquivo precisa ser alterado.
  */
-class YoutubeDlManager(context: Context) {
+class YoutubeDlManager(context: Context, private val settings: AppSettings) {
 
     private val appContext = context.applicationContext
     private val initMutex = Mutex()
@@ -54,18 +55,39 @@ class YoutubeDlManager(context: Context) {
      * Sem internet a atualização falha em silêncio e o app usa a versão que já tem.
      */
     private fun updateIfDue() {
+        if (!settings.autoUpdateYtDlp) return
         val now = System.currentTimeMillis()
         if (now - prefs.getLong(KEY_LAST_UPDATE, 0) < UPDATE_INTERVAL_MS) return
         try {
-            YoutubeDL.getInstance().updateYoutubeDL(appContext, YoutubeDL.UpdateChannel._STABLE)
-            prefs.edit().putLong(KEY_LAST_UPDATE, now).apply()
+            update()
         } catch (e: Exception) {
             Log.w(TAG, "Não foi possível atualizar o yt-dlp", e)
         }
     }
 
+    /** Baixa o yt-dlp estável mais novo. Retorna true se mudou de versão. */
+    private fun update(): Boolean {
+        val status = YoutubeDL.getInstance().updateYoutubeDL(appContext, YoutubeDL.UpdateChannel._STABLE)
+        prefs.edit().putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
+        return status == YoutubeDL.UpdateStatus.DONE
+    }
+
+    /**
+     * Atualiza o yt-dlp agora (botão da tela de Configurações).
+     * Não chame com downloads rodando: o programa é trocado enquanto está em uso.
+     * @return true se atualizou; false se já estava na versão mais nova.
+     * @throws Exception se não conseguiu (ex.: sem internet).
+     */
+    suspend fun updateNow(): Boolean = withContext(Dispatchers.IO) {
+        ensureInitialized()
+        initMutex.withLock { update() }
+    }
+
     /** Versão do yt-dlp em uso (ex.: "2026.11.20"). */
-    fun ytDlpVersion(): String? = YoutubeDL.getInstance().versionName(appContext)
+    suspend fun ytDlpVersion(): String? = withContext(Dispatchers.IO) {
+        ensureInitialized()
+        YoutubeDL.getInstance().versionName(appContext) ?: YoutubeDL.getInstance().version(appContext)
+    }
 
     /** Busca título, duração, miniatura e qualidades disponíveis, sem baixar o vídeo. */
     suspend fun fetchDetails(url: String): VideoDetails = withContext(Dispatchers.IO) {

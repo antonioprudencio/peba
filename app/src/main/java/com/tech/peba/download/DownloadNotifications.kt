@@ -29,42 +29,44 @@ class DownloadNotifications(context: Context) {
         manager.createNotificationChannel(channel)
     }
 
-    /** Notificação fixa enquanto baixa. [percent] null = barra indeterminada. */
-    fun progress(title: String, percent: Int?): Notification =
+    /**
+     * Notificação fixa enquanto há downloads na fila.
+     * [title] e [text] já vêm prontos do serviço (ex.: "Baixando 2 vídeos" / "1 na fila").
+     * [percent] null = barra indeterminada. O botão Cancelar cancela todos.
+     */
+    fun progress(title: String, text: String, percent: Int?): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)
-            .setContentText(
-                if (percent == null) context.getString(R.string.status_preparing)
-                else context.getString(R.string.notification_progress, percent)
-            )
+            .setContentText(text)
             .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openAppIntent())
-            .addAction(0, context.getString(R.string.action_cancel), cancelIntent())
+            .addAction(0, context.getString(R.string.action_cancel_all), cancelIntent())
             .build()
 
-    fun showProgress(title: String, percent: Int) = notify(ID_PROGRESS, progress(title, percent))
+    fun showProgress(title: String, text: String, percent: Int?) =
+        notify(ID_PROGRESS, progress(title, text, percent))
 
-    /** Remove o aviso de "concluído"/"erro" do download anterior. */
-    fun clearResult() = manager.cancel(ID_RESULT)
-
-    /** Avisa que terminou. Tocar na notificação abre o arquivo. */
-    fun showDone(title: String, fileUri: Uri, mimeType: String) = notify(
-        ID_RESULT,
+    /** Avisa que terminou. Tocar na notificação abre o arquivo. Um aviso por download. */
+    fun showDone(downloadId: String, title: String, fileUri: Uri, mimeType: String) = notify(
+        resultId(downloadId),
         resultBuilder(title, context.getString(R.string.notification_done_tap_to_open))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentIntent(openFileIntent(fileUri, mimeType))
             .build(),
     )
 
-    fun showFailed(title: String, message: String) = notify(
-        ID_RESULT,
+    fun showFailed(downloadId: String, title: String, message: String) = notify(
+        resultId(downloadId),
         resultBuilder(title, context.getString(R.string.status_error, message))
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .build(),
     )
+
+    /** Cada download ganha seu próprio aviso de resultado (números a partir de 1000). */
+    private fun resultId(downloadId: String) = 1000 + (downloadId.hashCode() and 0x7fff)
 
     private fun resultBuilder(title: String, text: String) =
         NotificationCompat.Builder(context, CHANNEL_ID)
@@ -99,13 +101,12 @@ class DownloadNotifications(context: Context) {
     private fun cancelIntent(): PendingIntent = PendingIntent.getService(
         context,
         1,
-        DownloadService.cancelIntent(context),
+        DownloadService.cancelAllIntent(context),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     companion object {
         const val CHANNEL_ID = "downloads"
         const val ID_PROGRESS = 1
-        const val ID_RESULT = 2
     }
 }

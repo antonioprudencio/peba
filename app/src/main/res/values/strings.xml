@@ -25,6 +25,42 @@
     <string name="status_done">Concluído: “%1$s”\nSalvo em Download/Peba/%2$s</string>
     <string name="status_background_hint">Pode sair do app: o download continua em segundo plano.</string>
     <string name="status_error">Erro: %1$s</string>
+    <string name="status_failed">Falhou: “%1$s”\n%2$s</string>
+    <string name="status_queued">Adicionado à fila. Você pode buscar outro vídeo.</string>
+    <string name="error_unknown">Erro desconhecido</string>
+
+    <!-- Fila -->
+    <string name="queue_title">Downloads (%1$d)</string>
+    <string name="queue_waiting">Na fila</string>
+    <string name="queue_downloading">%1$d%% · restam %2$s</string>
+    <string name="action_cancel_all">Cancelar tudo</string>
+    <plurals name="notification_running">
+        <item quantity="one">Baixando %1$d vídeo</item>
+        <item quantity="other">Baixando %1$d vídeos</item>
+    </plurals>
+    <plurals name="notification_waiting">
+        <item quantity="one">%1$d na fila</item>
+        <item quantity="other">%1$d na fila</item>
+    </plurals>
+
+    <!-- Configurações -->
+    <string name="title_settings">Configurações</string>
+    <string name="settings_category_downloads">Downloads</string>
+    <string name="settings_default_quality">Qualidade padrão</string>
+    <string name="settings_max_parallel">Downloads simultâneos</string>
+    <string name="settings_download_folder">Pasta dos arquivos</string>
+    <string name="settings_download_folder_summary">Download/Peba</string>
+    <string name="settings_category_engine">Motor de download (yt-dlp)</string>
+    <string name="settings_auto_update">Atualizar automaticamente</string>
+    <string name="settings_auto_update_summary">Uma vez por dia, ao abrir o app. Os sites mudam e versões antigas param de funcionar.</string>
+    <string name="settings_update_now">Atualizar yt-dlp agora</string>
+    <string name="settings_version_loading">Verificando versão…</string>
+    <string name="settings_version_summary">Versão em uso: %1$s</string>
+    <string name="settings_updating">Atualizando…</string>
+    <string name="settings_update_done">Atualizado!</string>
+    <string name="settings_update_already_latest">Já está na versão mais recente.</string>
+    <string name="settings_update_failed">Não foi possível atualizar: %1$s</string>
+    <string name="settings_update_wait_downloads">Espere os downloads terminarem para atualizar.</string>
 
     <!-- Notificações -->
     <string name="notification_channel_downloads">Downloads</string>

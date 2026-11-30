@@ -15,6 +15,7 @@ o motor do **youtube-dl**.
 | Histórico | Room 2.8 + KSP | Banco SQLite com consultas verificadas na compilação; a lista se atualiza sozinha |
 | Salvar arquivos | MediaStore (`Download/Peba`) | Aparece no app Arquivos e na galeria sem pedir permissão de armazenamento |
 | Android mínimo | 10 (API 29) | É a partir do 10 que o MediaStore salva em Downloads sem permissão |
+| Configurações | AndroidX Preference | Tela pronta a partir de um XML; o Android salva os valores sozinho |
 | Junção áudio+vídeo | módulo `ffmpeg` da mesma biblioteca | Necessário para qualidades altas, que vêm em faixas separadas |
 
 > O youtube-dl original está praticamente parado e quebra com frequência no YouTube.
@@ -29,9 +30,11 @@ com.tech.peba
 ├── download/
 │   ├── YoutubeDlManager.kt       Única classe que conversa com a biblioteca youtube-dl
 │   ├── VideoDetails.kt           Dados do vídeo e opções de download (modelos do app)
-│   ├── DownloadService.kt        Serviço em primeiro plano: baixa, salva em Downloads, grava histórico
-│   ├── DownloadNotifications.kt  Notificações de progresso, concluído e erro
-│   └── DownloadTracker.kt        Estado do download, compartilhado entre serviço e telas
+│   ├── DownloadService.kt        Serviço em primeiro plano: fila, downloads simultâneos, salvar, histórico
+│   ├── DownloadNotifications.kt  Notificação com resumo da fila + aviso de concluído/erro por download
+│   └── DownloadTracker.kt        Fila e último resultado, compartilhados entre serviço e telas
+├── settings/
+│   └── AppSettings.kt            Lê as configurações (qualidade padrão, simultâneos, atualização)
 ├── storage/
 │   ├── PublicDownloads.kt        Copia para Download/Peba (MediaStore), apaga, confere se existe
 │   └── FileActions.kt            Abrir e compartilhar arquivos com outros apps
@@ -43,8 +46,12 @@ com.tech.peba
 └── ui/
     ├── main/
     │   ├── MainActivity.kt       Só desenha a tela, repassa cliques e recebe links compartilhados
-    │   ├── MainViewModel.kt      Regras da tela (validar URL, buscar, pedir download ao serviço)
-    │   └── MainUiState.kt        Estado da tela
+    │   ├── MainViewModel.kt      Regras da tela (validar URL, buscar, colocar na fila, cancelar)
+    │   ├── MainUiState.kt        Estado da tela
+    │   └── QueueAdapter.kt       Desenha a fila de downloads (RecyclerView)
+    ├── settings/
+    │   ├── SettingsActivity.kt   Tela de Configurações (barra + fragment)
+    │   └── SettingsFragment.kt   Itens de res/xml/preferences.xml e botão "Atualizar yt-dlp agora"
     └── history/
         ├── HistoryActivity.kt    Lista do histórico: abrir, compartilhar, baixar de novo, apagar
         ├── HistoryViewModel.kt   Lê o histórico e apaga registros
@@ -54,7 +61,7 @@ com.tech.peba
 Regra simples: **Activity não chama a biblioteca diretamente**.
 
 - Buscar informações: Activity → ViewModel → Manager
-- Baixar: Activity → ViewModel → **DownloadService** → Manager (baixa numa pasta temporária)
+- Baixar: Activity → ViewModel → **DownloadService** (fila) → Manager (baixa numa pasta temporária)
   → PublicDownloads (copia para Download/Peba) → DownloadHistory (grava) → DownloadTracker → ViewModel → Activity
 
 ---
@@ -102,10 +109,17 @@ e acompanhar pela notificação; tocar em Cancelar na notificação.
 **Como testar:** baixar um vídeo → conferir em Arquivos › Downloads › Peba → abrir o histórico (ícone de relógio)
 → compartilhar e apagar pelo menu ⋮.
 
-## Etapa 5 — Configurações e manutenção
-- [ ] `ConfiguracoesActivity` (PreferenceFragment): qualidade padrão, formato padrão
-- [ ] Botão **Atualizar yt-dlp agora** e mostrar a versão em uso (a atualização diária automática já existe)
-- [ ] Fila com vários downloads simultâneos
+## Etapa 5 — Configurações, atualização e fila ✅
+- [x] `SettingsActivity` (Preference): qualidade padrão, downloads simultâneos (1–3), atualização automática
+- [x] Qualidade padrão já vem marcada ao Buscar; se o vídeo não tiver a resolução, pega a mais próxima abaixo
+- [x] **Atualizar yt-dlp agora** mostra a versão em uso (bloqueado enquanto há downloads, para não quebrá-los)
+- [x] Fila no `DownloadService`: vários pedidos, N ao mesmo tempo, o resto espera; pedido repetido é ignorado
+- [x] Tela principal mostra a fila (título, qualidade, %, tempo restante) com ✕ para cancelar cada item
+- [x] Notificação resume a fila ("Baixando 2 vídeos · 76% · 1 na fila") com **Cancelar tudo**;
+      cada download concluído ganha seu próprio aviso
+
+**Como testar:** Configurações → qualidade padrão 360p → Buscar um vídeo (já vem 360p) → colocar 3 qualidades
+na fila → ver 2 baixando e 1 "Na fila" → cancelar um no ✕ → o da fila começa.
 
 ## Etapa 6 — Acabamento e publicação
 - [ ] Mensagens de erro amigáveis (sem internet, link inválido, vídeo privado)
