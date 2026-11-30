@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Peba</string>
+
+    <string name="hint_url">Cole o link do vídeo</string>
+    <string name="action_download">Baixar</string>
+    <string name="action_cancel">Cancelar</string>
+
+    <string name="status_idle">Cole um link e toque em Baixar.</string>
+    <string name="status_preparing">Preparando…</string>
+    <string name="status_downloading">Baixando… %1$d%% (restam %2$s)</string>
+    <string name="status_done">Concluído! Salvo em:\n%1$s</string>
+    <string name="status_error">Erro: %1$s</string>
+</resources>
