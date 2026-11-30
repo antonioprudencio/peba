@@ -32,7 +32,7 @@ import java.util.UUID
  * 3. Cada download baixa → copia para Downloads/Peba → grava no histórico → sai da fila.
  * 4. Quando a fila esvazia, o serviço se encerra.
  *
- * Para usar, chame [enqueue] ou [cancel]; não crie Intents na mão.
+ * Para usar, chame [enqueue], [enqueueAll] ou [cancel]; não crie Intents na mão.
  */
 class DownloadService : Service() {
 
@@ -66,7 +66,7 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_ENQUEUE -> {
+            ACTION_ENQUEUE, ACTION_ENQUEUE_MANY -> {
                 addToQueue(intent)
                 // Depois de startForegroundService, o Android exige startForeground em poucos segundos
                 val summary = summary(tracker.queue.value)
@@ -84,14 +84,17 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Lê o pedido (um vídeo ou vários) e coloca cada um na fila. */
     private fun addToQueue(intent: Intent) {
-        val url = intent.getStringExtra(EXTRA_URL) ?: return
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: url
         val option = DownloadOption.fromKey(intent.getStringExtra(EXTRA_OPTION)) ?: return
+        val urls = intent.getStringArrayListExtra(EXTRA_URLS) ?: listOfNotNull(intent.getStringExtra(EXTRA_URL))
+        val titles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: listOfNotNull(intent.getStringExtra(EXTRA_TITLE))
+        urls.forEachIndexed { i, url -> addOne(url, titles.getOrNull(i) ?: url, option) }
+    }
 
+    private fun addOne(url: String, title: String, option: DownloadOption) {
         // Toque duplo em "Baixar": não enfileira o mesmo pedido duas vezes
         if (tracker.queue.value.any { it.url == url && it.option == option }) return
-
         tracker.add(QueuedDownload(id = UUID.randomUUID().toString(), url = url, title = title, option = option))
     }
 
@@ -218,12 +221,15 @@ class DownloadService : Service() {
 
     companion object {
         private const val ACTION_ENQUEUE = "com.tech.peba.action.ENQUEUE_DOWNLOAD"
+        private const val ACTION_ENQUEUE_MANY = "com.tech.peba.action.ENQUEUE_MANY_DOWNLOADS"
         private const val ACTION_CANCEL = "com.tech.peba.action.CANCEL_DOWNLOAD"
         private const val ACTION_CANCEL_ALL = "com.tech.peba.action.CANCEL_ALL_DOWNLOADS"
         private const val EXTRA_URL = "url"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_OPTION = "option"
         private const val EXTRA_ID = "id"
+        private const val EXTRA_URLS = "urls"
+        private const val EXTRA_TITLES = "titles"
 
         /** Coloca [url] na fila com a [option] escolhida. */
         fun enqueue(context: Context, url: String, title: String, option: DownloadOption) {
@@ -231,6 +237,20 @@ class DownloadService : Service() {
                 .setAction(ACTION_ENQUEUE)
                 .putExtra(EXTRA_URL, url)
                 .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_OPTION, option.key)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        /**
+         * Coloca vários vídeos na fila de uma vez (playlist/canal), todos com a mesma [option].
+         * [items] são pares (link, título).
+         */
+        fun enqueueAll(context: Context, items: List<Pair<String, String>>, option: DownloadOption) {
+            if (items.isEmpty()) return
+            val intent = Intent(context, DownloadService::class.java)
+                .setAction(ACTION_ENQUEUE_MANY)
+                .putStringArrayListExtra(EXTRA_URLS, ArrayList(items.map { it.first }))
+                .putStringArrayListExtra(EXTRA_TITLES, ArrayList(items.map { it.second }))
                 .putExtra(EXTRA_OPTION, option.key)
             ContextCompat.startForegroundService(context, intent)
         }

@@ -29,7 +29,9 @@ com.tech.peba
 ├── PebaApp.kt                    Application: cria as dependências e prepara o yt-dlp ao abrir
 ├── download/
 │   ├── YoutubeDlManager.kt       Única classe que conversa com a biblioteca youtube-dl
-│   ├── VideoDetails.kt           Dados do vídeo e opções de download (modelos do app)
+│   ├── VideoDetails.kt           Modelos: vídeo, playlist/canal (CollectionDetails) e opções de download
+│   ├── InfoParser.kt             Lê o JSON do yt-dlp (-J --flat-playlist): vídeo ou lista
+│   ├── CollectionCache.kt        Última playlist/canal buscada (entregue à tela de seleção)
 │   ├── DownloadService.kt        Serviço em primeiro plano: fila, downloads simultâneos, salvar, histórico
 │   ├── DownloadNotifications.kt  Notificação com resumo da fila + aviso de concluído/erro por download
 │   └── DownloadTracker.kt        Fila e último resultado, compartilhados entre serviço e telas
@@ -51,6 +53,11 @@ com.tech.peba
     │   ├── MainViewModel.kt      Regras da tela (validar URL, buscar, colocar na fila, cancelar)
     │   ├── MainUiState.kt        Estado da tela
     │   └── QueueAdapter.kt       Desenha a fila de downloads (RecyclerView)
+    ├── UiText.kt                 Textos usados em várias telas (nome da qualidade, tempo)
+    ├── select/
+    │   ├── SelectVideosActivity.kt  Escolher quais vídeos de uma playlist/canal baixar
+    │   ├── SelectVideosViewModel.kt Seleção, filtro, qualidade e envio para a fila
+    │   └── SelectVideosAdapter.kt   Linha com caixa de seleção, miniatura, título e duração
     ├── settings/
     │   ├── SettingsActivity.kt   Tela de Configurações (barra + fragment)
     │   └── SettingsFragment.kt   Itens de res/xml/preferences.xml, "Atualizar yt-dlp agora" e "Sobre"
@@ -134,12 +141,27 @@ na fila → ver 2 baixando e 1 "Na fila" → cancelar um no ✕ → o da fila co
       A internet é verificada antes de buscar (aviso na hora).
 - [ ] 2. Testes unitários do ViewModel e testes de tela (Espresso)
 - [ ] 3. Build de release com R8 e APK dividido por arquitetura (`splits.abi`) para reduzir tamanho
-- [x] **4. Ícone, nome e tela "Sobre"** — ícone adaptativo em vetor (tela de vídeo + seta de download,
-      com versão monocromática para ícones temáticos); nome "Peba"; tela Sobre (Configurações › Sobre o Peba)
+- [x] **4. Ícone, nome e tela "Sobre"** — ícone adaptativo em vetor com o desenho de um **tatu-peba**
+      (casco com faixas, focinho, orelha e patas; versão monocromática para ícones temáticos); nome "Peba"; tela Sobre (Configurações › Sobre o Peba)
       com versões, aviso de uso responsável e lista de softwares livres e licenças.
 
 **Como testar:** colar `https://example.com` → "Este site não é suportado"; desligar Wi-Fi e dados → Buscar
 → "Sem conexão com a internet"; Configurações › Sobre o Peba.
+
+## Etapa 7 — Playlists, canais e seleção de vídeos ✅
+- [x] Buscar aceita link de **playlist** (`youtube.com/playlist?list=...`) e de **canal**
+      (`youtube.com/@nome`, `/channel/ID`, `/c/nome`, `/user/nome` → baixa a aba `/videos`)
+- [x] Uma única chamada `yt-dlp -J --flat-playlist` diz se é vídeo ou lista; listas são rápidas
+      (não abre cada vídeo). Ex.: canal com 137 vídeos em ~16 s
+- [x] Link de vídeo dentro de playlist (`watch?v=...&list=...`) baixa só o vídeo, com botão
+      "ver a playlist inteira"
+- [x] Tela **Escolher vídeos**: caixas de seleção, miniatura, duração, filtro por nome,
+      "Selecionar todos"/"Limpar seleção" (valem para os vídeos filtrados), qualidade para todos
+- [x] Playlists começam com tudo marcado; canais começam vazios (podem ter milhares de vídeos)
+- [x] "Baixar N vídeos" coloca todos na fila de uma vez (`DownloadService.enqueueAll`)
+
+**Como testar:** colar `https://www.youtube.com/@BlenderStudio` → Buscar → Escolher vídeos → filtrar "Log"
+→ marcar 3 → qualidade 144p → Baixar 3 vídeos → acompanhar na fila.
 
 > ⚠️ **Licença:** a biblioteca `youtubedl-android` é **GPL-3.0**. Para distribuir o app (Play Store, site, etc.),
 > o código do Peba também precisa ser publicado sob uma licença compatível com a GPL-3.0.

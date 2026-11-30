@@ -1,6 +1,7 @@
 package com.tech.peba
 
 import android.app.Application
+import com.tech.peba.download.CollectionCache
 import com.tech.peba.download.DownloadNotifications
 import com.tech.peba.download.DownloadTracker
 import com.tech.peba.download.YoutubeDlManager
@@ -36,6 +37,9 @@ class PebaApp : Application() {
 
     /** Tarefas que vivem enquanto o processo do app existir. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Última playlist/canal buscada (para a tela de seleção). */
+    val collectionCache = CollectionCache()
 
     /** Estado do download, compartilhado entre o serviço e as telas. */
     val downloadTracker = DownloadTracker()

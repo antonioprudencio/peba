@@ -22,11 +22,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.load
 import com.tech.peba.R
 import com.tech.peba.databinding.ActivityMainBinding
+import com.tech.peba.download.CollectionDetails
 import com.tech.peba.download.DownloadOption
 import com.tech.peba.download.DownloadResult
 import com.tech.peba.download.VideoDetails
 import com.tech.peba.storage.FileActions
+import com.tech.peba.ui.formatTime
+import com.tech.peba.ui.label
 import com.tech.peba.ui.history.HistoryActivity
+import com.tech.peba.ui.select.SelectVideosActivity
 import com.tech.peba.ui.settings.SettingsActivity
 import kotlinx.coroutines.launch
 
@@ -43,12 +47,15 @@ class MainActivity : AppCompatActivity() {
 
     private val queueAdapter = QueueAdapter(
         label = { it.option.label() },
-        formatTime = ::formatTime,
+        formatTime = { formatTime(it) },
         onCancel = { viewModel.onCancelClicked(it.id) },
     )
 
     /** Vídeo desenhado por último, para não recarregar miniatura e lista à toa. */
     private var shownVideo: VideoDetails? = null
+
+    /** Playlist/canal desenhado por último. */
+    private var shownCollection: CollectionDetails? = null
 
     /** Tamanho da fila no último desenho, para rolar até ela quando um item entra. */
     private var shownQueueSize = 0
@@ -117,6 +124,15 @@ class MainActivity : AppCompatActivity() {
                 viewModel.onDownloadClicked()
             }
         }
+        binding.buttonOpenPlaylist.setOnClickListener {
+            val playlistUrl = viewModel.state.value.video?.playlistUrl ?: return@setOnClickListener
+            binding.inputUrl.setText(playlistUrl)
+            viewModel.onFetchClicked(playlistUrl)
+        }
+        binding.buttonChooseVideos.setOnClickListener {
+            val collection = viewModel.state.value.collection ?: return@setOnClickListener
+            SelectVideosActivity.start(this, collection.url)
+        }
         binding.buttonHistory.setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
@@ -145,6 +161,7 @@ class MainActivity : AppCompatActivity() {
             if (state.lastResult is DownloadResult.Done && !state.isLoadingInfo) View.VISIBLE else View.GONE
 
         renderVideo(state.video)
+        renderCollection(state.collection)
         binding.inputQuality.setText(state.selectedOption.label(), false)
         binding.textStatus.text = statusText(state)
         renderQueue(state)
@@ -163,6 +180,24 @@ class MainActivity : AppCompatActivity() {
             .joinToString(" · ")
         binding.imageThumbnail.load(video.thumbnailUrl)
         binding.inputQuality.setSimpleItems(video.options.map { it.label() }.toTypedArray())
+        binding.buttonOpenPlaylist.visibility = if (video.playlistUrl != null) View.VISIBLE else View.GONE
+    }
+
+    private fun renderCollection(collection: CollectionDetails?) {
+        binding.cardCollection.visibility = if (collection != null) View.VISIBLE else View.GONE
+        if (collection == null || collection == shownCollection) {
+            shownCollection = collection
+            return
+        }
+        shownCollection = collection
+
+        binding.textCollectionTitle.text = collection.title
+        val count = getString(
+            if (collection.isChannel) R.string.collection_count_channel else R.string.collection_count_playlist,
+            collection.entries.size,
+        )
+        binding.textCollectionMeta.text = listOfNotNull(count, collection.uploader).joinToString(" · ")
+        binding.imageCollection.load(collection.thumbnailUrl)
     }
 
     private fun renderQueue(state: MainUiState) {
@@ -182,32 +217,18 @@ class MainActivity : AppCompatActivity() {
     private fun statusText(state: MainUiState): String {
         val result = state.lastResult
         return when {
-            state.isLoadingInfo -> getString(R.string.status_loading_info)
+            state.isLoadingInfo -> getString(R.string.status_loading_collection)
             state.infoError != null -> state.infoError
             result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.fileName)
             result is DownloadResult.Failed -> getString(R.string.status_failed, result.title, result.message)
             state.justQueued -> getString(R.string.status_queued) + "\n" + getString(R.string.status_background_hint)
             state.video != null -> getString(R.string.status_ready)
+            state.collection != null -> getString(R.string.status_collection_ready)
             else -> getString(R.string.status_idle)
         }
     }
 
-    /** Texto mostrado no seletor e na fila para cada opção. */
-    private fun DownloadOption.label(): String = when (this) {
-        DownloadOption.BestVideo -> getString(R.string.option_best)
-        is DownloadOption.Video -> getString(R.string.option_video, height)
-        DownloadOption.AudioMp3 -> getString(R.string.option_mp3)
-        DownloadOption.AudioM4a -> getString(R.string.option_m4a)
-    }
-
-    /** Segundos → "mm:ss" ou "h:mm:ss". */
-    private fun formatTime(seconds: Long): String {
-        if (seconds < 0) return "--:--"
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        val s = seconds % 60
-        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
-    }
+    private fun DownloadOption.label(): String = label(this@MainActivity)
 
     private fun applySystemBarPadding() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->

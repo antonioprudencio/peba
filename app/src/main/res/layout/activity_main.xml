@@ -134,6 +134,16 @@
                     android:textColor="?attr/colorOnSurfaceVariant"
                     tools:text="Canal · 03:25" />
 
+                <!-- Aparece quando o vídeo faz parte de uma playlist -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonOpenPlaylist"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    android:text="@string/action_open_playlist"
+                    android:visibility="gone" />
+
                 <!-- 3. Escolha da qualidade -->
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/layoutQuality"
@@ -157,6 +167,60 @@
                     android:layout_marginHorizontal="16dp"
                     android:layout_marginBottom="16dp"
                     android:text="@string/action_download" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 2b. Playlist ou canal (aparece depois de Buscar, no lugar do cartão de vídeo) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardCollection"
+            style="?attr/materialCardViewOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/imageCollection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:background="?attr/colorSurfaceVariant"
+                    android:contentDescription="@string/desc_thumbnail"
+                    android:minHeight="160dp"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    android:id="@+id/textCollectionTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="12dp"
+                    android:maxLines="3"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    tools:text="Nome da playlist" />
+
+                <TextView
+                    android:id="@+id/textCollectionMeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="Playlist · 40 vídeos · Canal" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonChooseVideos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="16dp"
+                    android:text="@string/action_choose_videos" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

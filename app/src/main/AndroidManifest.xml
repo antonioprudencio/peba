@@ -54,6 +54,11 @@
             android:parentActivityName=".ui.main.MainActivity" />
 
         <activity
+            android:name=".ui.select.SelectVideosActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.main.MainActivity" />
+
+        <activity
             android:name=".ui.about.AboutActivity"
             android:exported="false"
             android:parentActivityName=".ui.settings.SettingsActivity" />

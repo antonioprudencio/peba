@@ -7,7 +7,6 @@ import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
-import com.yausername.youtubedl_android.mapper.VideoInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -89,22 +88,36 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
         YoutubeDL.getInstance().versionName(appContext) ?: YoutubeDL.getInstance().version(appContext)
     }
 
-    /** Busca título, duração, miniatura e qualidades disponíveis, sem baixar o vídeo. */
-    suspend fun fetchDetails(url: String): VideoDetails = withContext(Dispatchers.IO) {
+    /**
+     * Busca as informações do link, sem baixar nada:
+     * - vídeo → título, duração, miniatura e resoluções disponíveis;
+     * - playlist ou canal → título e a lista de vídeos (rápido: não abre cada vídeo).
+     *
+     * Links de vídeo dentro de playlist ("watch?v=...&list=...") contam como vídeo;
+     * o endereço da playlist vem em [VideoDetails.playlistUrl].
+     */
+    suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
         ensureInitialized()
-        val request = YoutubeDLRequest(url).apply {
-            addOption("--no-playlist")
+        val channelUrl = channelVideosUrl(url)
+        val target = channelUrl ?: url
+        val request = YoutubeDLRequest(target).apply {
+            addOption("-J") // imprime tudo num único JSON
+            addOption("--flat-playlist") // listas: só o básico de cada vídeo
+            addOption("--no-playlist") // "watch?v=...&list=..." → só o vídeo
         }
         // Erros sobem com o texto completo do yt-dlp; DownloadError traduz para o usuário
-        val info = YoutubeDL.getInstance().getInfo(request)
-        VideoDetails(
-            url = url,
-            title = info.title ?: info.fulltitle ?: url,
-            uploader = info.uploader,
-            durationSeconds = info.duration,
-            thumbnailUrl = info.thumbnail,
-            options = buildOptions(info),
-        )
+        val response = YoutubeDL.getInstance().execute(request)
+        InfoParser.parse(response.out, target, isChannel = channelUrl != null)
+    }
+
+    /**
+     * Link de canal do YouTube ("youtube.com/@nome", "/channel/ID", "/c/nome", "/user/nome")
+     * → mesmo link terminando em "/videos" (só os vídeos, sem Shorts e lives).
+     * Retorna null se não for um link de canal ou se já apontar para uma aba.
+     */
+    private fun channelVideosUrl(url: String): String? {
+        val match = CHANNEL_URL.matchEntire(url.trim()) ?: return null
+        return "https://www.youtube.com/${match.groupValues[1]}/videos"
     }
 
     /**
@@ -204,26 +217,11 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
         }
     }
 
-    /** Lista "Melhor", cada resolução de vídeo encontrada (sem repetir) e as opções de áudio. */
-    private fun buildOptions(info: VideoInfo): List<DownloadOption> {
-        val heights = info.formats.orEmpty()
-            .filter { it.vcodec != null && it.vcodec != "none" && it.height > 0 }
-            .map { it.height }
-            .distinct()
-            .sortedDescending()
-
-        return buildList {
-            add(DownloadOption.BestVideo)
-            heights.forEach { add(DownloadOption.Video(it)) }
-            add(DownloadOption.AudioMp3)
-            add(DownloadOption.AudioM4a)
-        }
-    }
-
     private companion object {
         const val TAG = "YoutubeDlManager"
         const val KEY_LAST_UPDATE = "last_update"
         const val UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
         const val FINAL_PATH_FILE = "final-path.txt"
+        val CHANNEL_URL = Regex("""(?:https?://)?(?:www\.|m\.)?youtube\.com/(@[^/?#]+|channel/[^/?#]+|c/[^/?#]+|user/[^/?#]+)/?(?:[?#].*)?""")
     }
 }

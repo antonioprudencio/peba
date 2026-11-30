@@ -1,5 +1,6 @@
 package com.tech.peba.ui.main
 
+import com.tech.peba.download.CollectionDetails
 import com.tech.peba.download.DownloadOption
 import com.tech.peba.download.DownloadResult
 import com.tech.peba.download.QueuedDownload
@@ -7,8 +8,12 @@ import com.tech.peba.download.VideoDetails
 
 /** Tudo o que a tela principal precisa para se desenhar. */
 data class MainUiState(
-    /** Vídeo encontrado pelo botão Buscar (null = ainda não buscou). */
+    /** Link da última busca que deu certo (para saber se o usuário mudou o link). */
+    val fetchedUrl: String? = null,
+    /** Vídeo encontrado pelo botão Buscar (null = ainda não buscou, ou foi uma lista). */
     val video: VideoDetails? = null,
+    /** Playlist ou canal encontrado pelo botão Buscar. */
+    val collection: CollectionDetails? = null,
     /** Qualidade escolhida no seletor. */
     val selectedOption: DownloadOption = DownloadOption.BestVideo,
     /** true enquanto busca as informações do vídeo. */

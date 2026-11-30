@@ -2,7 +2,7 @@
     <string name="app_name">Peba</string>
     <string name="app_description">Baixador de vídeos</string>
 
-    <string name="hint_url">Cole o link do vídeo</string>
+    <string name="hint_url">Cole o link do vídeo, playlist ou canal</string>
     <string name="hint_quality">Qualidade</string>
     <string name="action_fetch">Buscar</string>
     <string name="action_download">Baixar</string>
@@ -100,6 +100,31 @@
     <string name="error_no_app_to_open">Nenhum app instalado consegue abrir este arquivo.</string>
     <string name="desc_back">Voltar</string>
     <string name="desc_more_options">Mais opções</string>
+
+    <!-- Playlists e canais -->
+    <string name="collection_count_playlist">Playlist · %1$d vídeos</string>
+    <string name="collection_count_channel">Canal · %1$d vídeos</string>
+    <string name="action_choose_videos">Escolher vídeos</string>
+    <string name="action_open_playlist">Este vídeo está numa playlist: ver a playlist inteira</string>
+    <string name="status_collection_ready">Toque em Escolher vídeos para marcar quais baixar.</string>
+    <string name="status_loading_collection">Buscando… playlists e canais grandes podem levar alguns segundos.</string>
+    <string name="select_title">Escolher vídeos</string>
+    <string name="select_counter">%1$d de %2$d selecionados</string>
+    <string name="select_loading">Carregando a lista de vídeos…\nCanais grandes podem demorar.</string>
+    <string name="select_empty">Nenhum vídeo encontrado.</string>
+    <string name="select_no_match">Nenhum vídeo com esse nome.</string>
+    <string name="select_not_a_list">Este link é de um vídeo só. Volte e use Baixar na tela principal.</string>
+    <string name="hint_filter">Filtrar por nome</string>
+    <string name="action_select_all">Selecionar todos</string>
+    <string name="action_clear_selection">Limpar seleção</string>
+    <plurals name="select_download_button">
+        <item quantity="one">Baixar %1$d vídeo</item>
+        <item quantity="other">Baixar %1$d vídeos</item>
+    </plurals>
+    <plurals name="select_queued">
+        <item quantity="one">%1$d vídeo adicionado à fila</item>
+        <item quantity="other">%1$d vídeos adicionados à fila</item>
+    </plurals>
 
     <!-- Sobre -->
     <string name="title_about">Sobre o Peba</string>

@@ -9,6 +9,7 @@ import com.tech.peba.util.isOnline
 import com.tech.peba.download.DownloadError
 import com.tech.peba.download.DownloadOption
 import com.tech.peba.download.DownloadService
+import com.tech.peba.download.FetchResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,14 +67,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         screen.value = MainUiState(isLoadingInfo = true)
         fetchJob = viewModelScope.launch {
             try {
-                val video = youtubeDl.fetchDetails(url)
-                screen.update {
-                    it.copy(
-                        video = video,
-                        // Já vem marcada a qualidade padrão das Configurações
-                        selectedOption = settings.preferredOption(video.options),
-                        isLoadingInfo = false,
-                    )
+                when (val result = youtubeDl.fetch(url)) {
+                    is FetchResult.Single -> screen.update {
+                        it.copy(
+                            fetchedUrl = url,
+                            video = result.video,
+                            // Já vem marcada a qualidade padrão das Configurações
+                            selectedOption = settings.preferredOption(result.video.options),
+                            isLoadingInfo = false,
+                        )
+                    }
+                    is FetchResult.Collection -> {
+                        // A tela de seleção pega a lista daqui, sem buscar de novo
+                        app.collectionCache.put(result.collection)
+                        screen.update {
+                            it.copy(fetchedUrl = url, collection = result.collection, isLoadingInfo = false)
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -95,8 +105,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** O usuário editou o link: as informações antigas não valem mais. */
     fun onUrlChanged(rawUrl: String) {
         val current = screen.value
-        val video = current.video ?: return
-        if (rawUrl.trim() != video.url && !current.isLoadingInfo) {
+        val fetched = current.fetchedUrl ?: return
+        if (rawUrl.trim() != fetched && !current.isLoadingInfo) {
             screen.value = MainUiState()
         }
     }

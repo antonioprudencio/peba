@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Desenho do ícone do Peba: uma tela de vídeo com "play" e uma seta de download.
-    Tudo fica dentro da área segura (círculo de raio 33 no centro), para não ser cortado
-    por nenhum formato de ícone. O "play" é um furo (evenOdd), então o mesmo desenho
-    serve como ícone monocromático (ícones temáticos do Android 13+).
+    Desenho do ícone: um tatu-peba de perfil, olhando para a direita.
+
+    - Tudo fica dentro da área segura (círculo de raio 33 no centro 54,54),
+      para não ser cortado por nenhum formato de ícone.
+    - As faixas do casco, a borda do casco e o olho são FUROS (fillType evenOdd):
+      o fundo roxo aparece por eles. Por isso o mesmo desenho também serve como
+      ícone monocromático (ícones temáticos do Android 13+).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -11,19 +14,35 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Tela do vídeo com o triângulo de "play" vazado -->
+    <!-- Rabo -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,57.5C26,58.5 24.5,60.5 23,63C26.5,63.2 29,62.6 31,61.5Z" />
+
+    <!-- Patas (traseira e dianteira) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,59h6v9a2,2 0,0 1,-2 2h-2a2,2 0,0 1,-2 -2z M60,59h6v9a2,2 0,0 1,-2 2h-2a2,2 0,0 1,-2 -2z" />
+
+    <!-- Casco em cúpula, com 3 faixas e a borda de baixo vazadas -->
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"
-        android:pathData="M39,28h30a5,5 0,0 1,5 5v18a5,5 0,0 1,-5 5h-30a5,5 0,0 1,-5 -5v-18a5,5 0,0 1,5 -5z M49,35L49,49L60,42Z" />
+        android:pathData="M27,62.5C27,43 39,34 50,34C62,34 72,43 72,62.5Z
+            M40.3,38.5L42,38.5L39.7,60.5L38,60.5Z
+            M49.15,35.5L50.85,35.5L50.85,60.5L49.15,60.5Z
+            M58,38.5L59.7,38.5L62,60.5L60.3,60.5Z
+            M28.5,60.8L70.5,60.8L70.5,61.9L28.5,61.9Z" />
 
-    <!-- Seta para baixo -->
+    <!-- Cabeça com focinho comprido e o olho vazado -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M51.5,59h5v8h-5z M45,66h18l-9,9z" />
+        android:fillType="evenOdd"
+        android:pathData="M68,46.5C75,44.5 81,50 85,56.5C85.3,58.5 83.5,59.8 81,59.8L68,59.8Z
+            M74.6,51a1.5,1.5 0,1 0,3 0a1.5,1.5 0,1 0,-3 0Z" />
 
-    <!-- Bandeja (onde o arquivo "cai") -->
+    <!-- Orelha -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M41.5,78h25a1.5,1.5 0,0 1,0 3h-25a1.5,1.5 0,0 1,0 -3z" />
+        android:pathData="M72.3,43.5a2.3,3.6 0,1 0,4.6 0a2.3,3.6 0,1 0,-4.6 0Z" />
 </vector>
