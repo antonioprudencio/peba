@@ -51,6 +51,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
+    // Carregar a miniatura do vídeo
+    implementation(libs.coil)
+    implementation(libs.coil.network.okhttp)
+
     // Motor de download (youtube-dl / yt-dlp) e ffmpeg para juntar áudio + vídeo
     implementation(libs.youtubedl.library)
     implementation(libs.youtubedl.ffmpeg)

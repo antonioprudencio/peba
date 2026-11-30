@@ -5,6 +5,7 @@ import android.os.Environment
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.yausername.youtubedl_android.mapper.VideoInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,8 +39,25 @@ class YoutubeDlManager(context: Context) {
         }
     }
 
+    /** Busca título, duração, miniatura e qualidades disponíveis, sem baixar o vídeo. */
+    suspend fun fetchDetails(url: String): VideoDetails = withContext(Dispatchers.IO) {
+        ensureInitialized()
+        val request = YoutubeDLRequest(url).apply {
+            addOption("--no-playlist")
+        }
+        val info = YoutubeDL.getInstance().getInfo(request)
+        VideoDetails(
+            url = url,
+            title = info.title ?: info.fulltitle ?: url,
+            uploader = info.uploader,
+            durationSeconds = info.duration,
+            thumbnailUrl = info.thumbnail,
+            options = buildOptions(info),
+        )
+    }
+
     /**
-     * Baixa o vídeo da [url] na melhor qualidade disponível.
+     * Baixa a [url] conforme a [option] escolhida.
      *
      * @param processId identificador usado para cancelar com [cancel].
      * @param onProgress chamado com o percentual (0–100) e o tempo restante em segundos.
@@ -47,6 +65,7 @@ class YoutubeDlManager(context: Context) {
      */
     suspend fun download(
         url: String,
+        option: DownloadOption,
         processId: String,
         onProgress: (percent: Float, etaSeconds: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
@@ -55,9 +74,9 @@ class YoutubeDlManager(context: Context) {
 
         val request = YoutubeDLRequest(url).apply {
             // Mesmas opções da linha de comando do youtube-dl
-            addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-            addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best")
+            addOption("-o", "${downloadDir.absolutePath}/${fileNameTemplate(option)}")
             addOption("--no-playlist")
+            applyOption(option)
         }
 
         YoutubeDL.getInstance().execute(request, processId) { progress, eta, _ ->
@@ -69,5 +88,55 @@ class YoutubeDlManager(context: Context) {
     /** Interrompe o download em andamento com este [processId]. */
     fun cancel(processId: String) {
         YoutubeDL.getInstance().destroyProcessById(processId)
+    }
+
+    /**
+     * Nome do arquivo. Vídeos levam a resolução no nome ("Título (720p).mp4") para que
+     * baixar o mesmo vídeo em outra qualidade não seja confundido com "arquivo já existe".
+     */
+    private fun fileNameTemplate(option: DownloadOption): String = when (option) {
+        DownloadOption.BestVideo, is DownloadOption.Video -> "%(title)s (%(height)sp).%(ext)s"
+        DownloadOption.AudioMp3, DownloadOption.AudioM4a -> "%(title)s.%(ext)s"
+    }
+
+    /** Traduz a escolha do usuário para as opções de linha de comando do yt-dlp. */
+    private fun YoutubeDLRequest.applyOption(option: DownloadOption) {
+        when (option) {
+            DownloadOption.BestVideo -> {
+                addOption("-f", "bestvideo+bestaudio/best")
+                addOption("--merge-output-format", "mp4")
+            }
+            is DownloadOption.Video -> {
+                val h = option.height
+                addOption("-f", "bestvideo[height<=$h]+bestaudio/best[height<=$h]")
+                addOption("--merge-output-format", "mp4")
+            }
+            DownloadOption.AudioMp3 -> {
+                addOption("-f", "bestaudio/best")
+                addOption("-x")
+                addOption("--audio-format", "mp3")
+            }
+            DownloadOption.AudioM4a -> {
+                addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
+                addOption("-x")
+                addOption("--audio-format", "m4a")
+            }
+        }
+    }
+
+    /** Lista "Melhor", cada resolução de vídeo encontrada (sem repetir) e as opções de áudio. */
+    private fun buildOptions(info: VideoInfo): List<DownloadOption> {
+        val heights = info.formats.orEmpty()
+            .filter { it.vcodec != null && it.vcodec != "none" && it.height > 0 }
+            .map { it.height }
+            .distinct()
+            .sortedDescending()
+
+        return buildList {
+            add(DownloadOption.BestVideo)
+            heights.forEach { add(DownloadOption.Video(it)) }
+            add(DownloadOption.AudioMp3)
+            add(DownloadOption.AudioM4a)
+        }
     }
 }

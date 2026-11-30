@@ -1,6 +1,6 @@
 # Peba — Plano de desenvolvimento em etapas
 
-App Android nativo (Kotlin + Views/Activities com XML) para baixar vídeos usando
+**Peba — Baixador de vídeos.** App Android nativo (Kotlin + Views/Activities com XML) para baixar vídeos usando
 o motor do **youtube-dl**.
 
 ## Decisões técnicas
@@ -11,6 +11,7 @@ o motor do **youtube-dl**.
 | UI | Activities + layouts XML + ViewBinding | Fácil de ler e manter por humanos; sem Compose |
 | Estado da tela | `ViewModel` + `StateFlow` | A tela sobrevive à rotação sem perder o progresso |
 | Motor de download | [`youtubedl-android`](https://github.com/JunkFood02/youtubedl-android) | Empacota Python + **yt-dlp** (fork mantido do youtube-dl, mesma linha de comando) para rodar dentro do app |
+| Miniaturas | Coil 3.4 | Carrega imagens da internet em `ImageView` com uma linha (`load(url)`). A 3.5+ exige Kotlin 2.4 |
 | Junção áudio+vídeo | módulo `ffmpeg` da mesma biblioteca | Necessário para qualidades altas, que vêm em faixas separadas |
 
 > O youtube-dl original está praticamente parado e quebra com frequência no YouTube.
@@ -23,7 +24,8 @@ o motor do **youtube-dl**.
 com.tech.peba
 ├── PebaApp.kt                  Application (ponto de entrada do processo)
 ├── download/
-│   └── YoutubeDlManager.kt     Única classe que conversa com a biblioteca youtube-dl
+│   ├── YoutubeDlManager.kt     Única classe que conversa com a biblioteca youtube-dl
+│   └── VideoDetails.kt         Dados do vídeo e opções de download (modelos do app)
 └── ui/
     └── main/
         ├── MainActivity.kt     Só desenha a tela e repassa cliques
@@ -44,10 +46,14 @@ Regra simples: **Activity não chama a biblioteca diretamente**. Activity → Vi
 
 **Como testar:** colar um link, tocar em Baixar, ver o progresso e a mensagem final com o caminho do arquivo.
 
-## Etapa 2 — Informações e escolha de qualidade
-- [ ] Botão **Buscar** → `YoutubeDL.getInfo(url)` mostra título, duração e miniatura
-- [ ] Lista de formatos (`BottomSheet` ou `Spinner`): 1080p, 720p, 480p, só áudio (MP3/M4A)
-- [ ] Opção "só áudio" usando ffmpeg (`-x --audio-format mp3`)
+## Etapa 2 — Informações e escolha de qualidade ✅
+- [x] Botão **Buscar** → `YoutubeDL.getInfo(url)` mostra miniatura, título, canal e duração
+- [x] Seletor de qualidade com as resoluções que o vídeo realmente tem + "Melhor qualidade"
+- [x] Só áudio em MP3 ou M4A usando ffmpeg (`-x --audio-format ...`)
+- [x] Resolução no nome do arquivo (`Título (720p).mp4`) para não confundir qualidades diferentes
+- [x] Editar o link depois de buscar limpa as informações antigas
+
+**Como testar:** colar um link → Buscar → escolher "Só áudio (MP3)" → Baixar → deve aparecer um `.mp3`.
 
 ## Etapa 3 — Download em segundo plano + compartilhar
 - [ ] `DownloadService` (Foreground Service) com notificação de progresso

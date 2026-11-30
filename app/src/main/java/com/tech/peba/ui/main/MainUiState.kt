@@ -1,19 +1,38 @@
 package com.tech.peba.ui.main
 
-/** Todos os estados possíveis da tela principal. A Activity só desenha o estado atual. */
-sealed interface MainUiState {
-    /** Esperando o usuário colar um link. */
-    data object Idle : MainUiState
+import com.tech.peba.download.DownloadOption
+import com.tech.peba.download.VideoDetails
 
-    /** Preparando o youtube-dl (primeira execução) ou iniciando o download. */
-    data object Preparing : MainUiState
+/** Tudo o que a tela principal precisa para se desenhar. */
+data class MainUiState(
+    /** Vídeo encontrado pelo botão Buscar (null = ainda não buscou). */
+    val video: VideoDetails? = null,
+    /** Qualidade escolhida no seletor. */
+    val selectedOption: DownloadOption = DownloadOption.BestVideo,
+    val status: Status = Status.Idle,
+) {
+    /** true enquanto o app está ocupado e os campos devem ficar travados. */
+    val isBusy: Boolean
+        get() = status is Status.LoadingInfo || status is Status.Preparing || status is Status.Downloading
+}
 
-    /** Baixando. [percent] vai de 0 a 100; [etaSeconds] pode ser negativo se desconhecido. */
-    data class Downloading(val percent: Int, val etaSeconds: Long) : MainUiState
+/** O que está acontecendo agora. */
+sealed interface Status {
+    /** Esperando o usuário. */
+    data object Idle : Status
+
+    /** Buscando informações do vídeo. */
+    data object LoadingInfo : Status
+
+    /** Preparando o youtube-dl ou iniciando o download. */
+    data object Preparing : Status
+
+    /** Baixando. [percent] vai de 0 a 100; [etaSeconds] é negativo se desconhecido. */
+    data class Downloading(val percent: Int, val etaSeconds: Long) : Status
 
     /** Download concluído; [folderPath] é onde o arquivo foi salvo. */
-    data class Done(val folderPath: String) : MainUiState
+    data class Done(val folderPath: String) : Status
 
     /** Algo deu errado. */
-    data class Error(val message: String) : MainUiState
+    data class Error(val message: String) : Status
 }

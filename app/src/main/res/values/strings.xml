@@ -1,11 +1,23 @@
 <resources>
     <string name="app_name">Peba</string>
+    <string name="app_description">Baixador de vídeos</string>
 
     <string name="hint_url">Cole o link do vídeo</string>
+    <string name="hint_quality">Qualidade</string>
+    <string name="action_fetch">Buscar</string>
     <string name="action_download">Baixar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="desc_thumbnail">Miniatura do vídeo</string>
 
-    <string name="status_idle">Cole um link e toque em Baixar.</string>
+    <!-- Opções de qualidade -->
+    <string name="option_best">Melhor qualidade (vídeo)</string>
+    <string name="option_video">%1$dp (vídeo)</string>
+    <string name="option_mp3">Só áudio (MP3)</string>
+    <string name="option_m4a">Só áudio (M4A)</string>
+
+    <string name="status_idle">Cole um link e toque em Buscar.</string>
+    <string name="status_ready">Escolha a qualidade e toque em Baixar.</string>
+    <string name="status_loading_info">Buscando informações do vídeo…</string>
     <string name="status_preparing">Preparando…</string>
     <string name="status_downloading">Baixando… %1$d%% (restam %2$s)</string>
     <string name="status_done">Concluído! Salvo em:\n%1$s</string>
