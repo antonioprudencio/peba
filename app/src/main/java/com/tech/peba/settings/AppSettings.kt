@@ -22,9 +22,21 @@ class AppSettings(context: Context) {
     val maxParallelDownloads: Int
         get() = prefs.getString(KEY_MAX_PARALLEL, DEFAULT_MAX_PARALLEL)?.toIntOrNull()?.coerceIn(1, 3) ?: 2
 
+    /**
+     * Download automático: ao buscar um vídeo, já coloca na fila com a qualidade padrão,
+     * sem precisar tocar em Baixar. Pode ser mudado aqui ou pela caixa da tela principal.
+     */
+    var autoDownload: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DOWNLOAD, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DOWNLOAD, value).apply()
+
     /** Atualizar o yt-dlp sozinho (uma vez por dia)? */
     val autoUpdateYtDlp: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE, true)
+
+    /** Opção da qualidade padrão, para mostrar ao usuário (ex.: na caixa "Baixar automaticamente"). */
+    val defaultOption: DownloadOption
+        get() = DownloadOption.fromKey(defaultQualityKey) ?: DownloadOption.BestVideo
 
     /**
      * Escolhe, entre as [options] de um vídeo, a que mais se aproxima da qualidade padrão.
@@ -45,6 +57,7 @@ class AppSettings(context: Context) {
         const val KEY_DEFAULT_QUALITY = "default_quality"
         const val KEY_MAX_PARALLEL = "max_parallel_downloads"
         const val KEY_AUTO_UPDATE = "auto_update_ytdlp"
+        const val KEY_AUTO_DOWNLOAD = "auto_download"
         const val KEY_YTDLP_VERSION = "ytdlp_version"
         const val KEY_DOWNLOAD_FOLDER = "download_folder"
         const val KEY_ABOUT = "about"

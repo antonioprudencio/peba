@@ -23,6 +23,16 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     suspend fun fileExists(record: DownloadRecord): Boolean = history.fileExists(record)
 
     /**
+     * Limpa o histórico inteiro; com [deleteFiles] apaga também os arquivos.
+     * [onDone] recebe quantos arquivos não puderam ser apagados.
+     */
+    fun clearAll(deleteFiles: Boolean, onDone: (failedFiles: Int) -> Unit = {}) {
+        viewModelScope.launch {
+            onDone(history.clear(deleteFiles))
+        }
+    }
+
+    /**
      * Remove do histórico; com [deleteFile] apaga também o arquivo em Downloads.
      * [onDone] recebe false se o arquivo não pôde ser apagado.
      */

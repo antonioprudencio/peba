@@ -7,6 +7,8 @@
     <string name="action_fetch">Buscar</string>
     <string name="action_download">Baixar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_cancel_fetch">Cancelar busca</string>
+    <string name="status_fetch_cancelled">Busca cancelada.</string>
     <string name="share_label">Baixar com Peba</string>
     <string name="desc_thumbnail">Miniatura do vídeo</string>
 
@@ -26,6 +28,9 @@
     <string name="status_background_hint">Pode sair do app: o download continua em segundo plano.</string>
     <string name="status_error">Erro: %1$s</string>
     <string name="status_failed">Falhou: “%1$s”\n%2$s</string>
+    <string name="auto_download_checkbox">Baixar automaticamente</string>
+    <string name="auto_download_default">Padrão: %1$s</string>
+    <string name="status_auto_queued">Download automático: adicionado à fila em %1$s.</string>
     <string name="status_queued">Adicionado à fila. Você pode buscar outro vídeo.</string>
 
     <!-- Erros (ver DownloadError.kt). Frases curtas que dizem o que fazer. -->
@@ -59,6 +64,9 @@
 
     <!-- Configurações -->
     <string name="title_settings">Configurações</string>
+    <string name="settings_category_defaults">Padrões de download</string>
+    <string name="settings_auto_download">Download automático</string>
+    <string name="settings_auto_download_summary">Ao buscar um vídeo, ele já entra na fila com a qualidade padrão, sem precisar tocar em Baixar. Playlists e canais continuam pedindo para escolher os vídeos.</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_default_quality">Qualidade padrão</string>
     <string name="settings_max_parallel">Downloads simultâneos</string>
@@ -98,6 +106,18 @@
     <string name="file_missing_title">Arquivo não encontrado</string>
     <string name="file_missing_message">O arquivo foi apagado ou movido. Deseja tirá-lo da lista?</string>
     <string name="error_no_app_to_open">Nenhum app instalado consegue abrir este arquivo.</string>
+    <string name="action_clear_history">Limpar histórico</string>
+    <string name="clear_history_title">Limpar histórico?</string>
+    <plurals name="clear_history_message">
+        <item quantity="one">%1$d download sai da lista. Os arquivos em Download/Peba continuam lá, a não ser que você escolha apagá-los também.</item>
+        <item quantity="other">%1$d downloads saem da lista. Os arquivos em Download/Peba continuam lá, a não ser que você escolha apagá-los também.</item>
+    </plurals>
+    <string name="clear_history_list_only">Limpar lista</string>
+    <string name="clear_history_with_files">Limpar e apagar arquivos</string>
+    <plurals name="clear_history_files_failed">
+        <item quantity="one">%1$d arquivo não pôde ser apagado. Apague pelo app Arquivos.</item>
+        <item quantity="other">%1$d arquivos não puderam ser apagados. Apague pelo app Arquivos.</item>
+    </plurals>
     <string name="desc_back">Voltar</string>
     <string name="desc_more_options">Mais opções</string>
 

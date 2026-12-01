@@ -96,7 +96,7 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
      * Links de vídeo dentro de playlist ("watch?v=...&list=...") contam como vídeo;
      * o endereço da playlist vem em [VideoDetails.playlistUrl].
      */
-    suspend fun fetch(url: String): FetchResult = withContext(Dispatchers.IO) {
+    suspend fun fetch(url: String, processId: String? = null): FetchResult = withContext(Dispatchers.IO) {
         ensureInitialized()
         val channelUrl = channelVideosUrl(url)
         val target = channelUrl ?: url
@@ -106,7 +106,8 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
             addOption("--no-playlist") // "watch?v=...&list=..." → só o vídeo
         }
         // Erros sobem com o texto completo do yt-dlp; DownloadError traduz para o usuário
-        val response = YoutubeDL.getInstance().execute(request)
+        // Com o processId, "Cancelar busca" consegue interromper o yt-dlp ([cancel])
+        val response = YoutubeDL.getInstance().execute(request, processId)
         InfoParser.parse(response.out, target, isChannel = channelUrl != null)
     }
 
@@ -178,7 +179,7 @@ class YoutubeDlManager(context: Context, private val settings: AppSettings) {
             ?: throw YoutubeDLException("O download terminou, mas o arquivo não foi encontrado")
     }
 
-    /** Interrompe o download em andamento com este [processId]. */
+    /** Interrompe o download (ou a busca) em andamento com este [processId]. */
     fun cancel(processId: String) {
         YoutubeDL.getInstance().destroyProcessById(processId)
     }

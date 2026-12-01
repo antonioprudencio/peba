@@ -48,6 +48,22 @@ class DownloadHistory(
         record.fileUri?.let { publicDownloads.exists(it.toUri()) } ?: false
 
     /**
+     * Limpa o histórico inteiro. Com [deleteFiles], apaga também os arquivos em Download/Peba.
+     * @return quantos arquivos não puderam ser apagados (0 se deu tudo certo).
+     */
+    suspend fun clear(deleteFiles: Boolean): Int {
+        var failed = 0
+        if (deleteFiles) {
+            dao.getAll().mapNotNull { it.fileUri }.forEach { uri ->
+                val deleted = publicDownloads.delete(uri.toUri()) || !publicDownloads.exists(uri.toUri())
+                if (!deleted) failed++
+            }
+        }
+        dao.deleteAll()
+        return failed
+    }
+
+    /**
      * Remove o registro do histórico e, se [deleteFile] for true, apaga o arquivo também.
      * @return false se o arquivo não pôde ser apagado (o registro sai do histórico mesmo assim).
      */

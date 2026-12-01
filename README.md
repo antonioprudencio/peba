@@ -8,7 +8,7 @@ Vídeos, áudios, playlists e canais inteiros — direto para a pasta <code>Down
 <sub>Desenvolvido com a ajuda do Claude Code (Claude Opus 5.5)</sub></p>
 
 <p align="center">
-  <a href="https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk"><b>⬇️ Baixar o APK (v1.1, 70 MB)</b></a>
+  <a href="https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk"><b>⬇️ Baixar o APK (v1.2, 70 MB)</b></a>
 </p>
 
 ---
@@ -17,14 +17,14 @@ Vídeos, áudios, playlists e canais inteiros — direto para a pasta <code>Down
 
 | Arquivo | Versão | Tamanho | Requisitos |
 |---|---|---|---|
-| [**peba-arm64-v8a.apk**](https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk) | 1.1 | 70 MB | Android 10 ou mais novo, processador 64 bits (ARM64) |
+| [**peba-arm64-v8a.apk**](https://github.com/antonioprudencio/peba/releases/latest/download/peba-arm64-v8a.apk) | 1.2 | 70 MB | Android 10 ou mais novo, processador 64 bits (ARM64) |
 
 O link baixa sempre a versão mais recente, publicada na página de [Releases](https://github.com/antonioprudencio/peba/releases) do GitHub.
 Versões anteriores também ficam disponíveis lá.
 
 SHA-256 (para conferir se o arquivo veio inteiro):
 ```
-18c3385b7c906dec49e4bd013c7bc53c3b89a187f208805834da529094e72da9
+3cf307b9121cdd45dbe1d6390f88be36cf7a629efdb006cca3803b6694de45f2
 ```
 
 ### Como instalar
@@ -46,10 +46,14 @@ SHA-256 (para conferir se o arquivo veio inteiro):
   e **escolha quais vídeos baixar**: filtro por nome, "selecionar todos" e uma qualidade para todos.
   Os vídeos vão para uma **pasta com o nome da playlist** (ou do canal): `Download/Peba/<nome>/`.
 - **Compartilhar → Baixar com Peba** — no YouTube (ou em qualquer app), toque em Compartilhar e escolha o Peba.
-- **Fila de downloads** — vários vídeos na fila; até 3 ao mesmo tempo; cancele cada um quando quiser.
+- **Download automático** — marque "Baixar automaticamente" e, ao buscar um vídeo, ele já entra na fila
+  com a qualidade padrão (definida em Configurações › Padrões de download).
+- **Cancelar busca** — playlist ou canal grande demorando? Durante a busca, o botão Buscar vira **Cancelar busca**.
+- **Fila de downloads** — vários vídeos na fila; até 3 ao mesmo tempo; cada item tem o seu ✕ para cancelar.
 - **Em segundo plano** — pode fechar o app: o download continua, com progresso na notificação.
 - **Arquivos em `Download/Peba`** — aparecem no app Arquivos, na galeria e no player.
-- **Histórico** — abra, compartilhe, baixe de novo ou apague o que já baixou.
+- **Histórico** — abra, compartilhe, baixe de novo ou apague o que já baixou; **Limpar histórico** (menu ⋮)
+  esvazia a lista de uma vez, com a opção de apagar também os arquivos.
 - **Sempre atualizado** — o motor de download (yt-dlp) se atualiza sozinho uma vez por dia,
   porque os sites mudam com frequência.
 - **Mensagens claras** — sem internet, vídeo privado, vídeo removido, bloqueado no país… o app diz o que aconteceu.
@@ -72,8 +76,9 @@ Funciona com YouTube e com os [mais de mil sites suportados pelo yt-dlp](https:/
 3. Acompanhe na fila (ou na notificação). Pronto: os arquivos ficam em `Download/Peba`
    (vídeos de playlist/canal ficam numa subpasta com o nome dela).
 
-Em **Configurações** (⚙️) dá para definir a qualidade padrão, quantos downloads rodam ao mesmo tempo
-e atualizar o yt-dlp na hora.
+Em **Configurações** (⚙️) › **Padrões de download** dá para definir a qualidade padrão e ligar o download
+automático (também dá para ligar pela caixa "Baixar automaticamente" da tela principal). Ali também ficam
+quantos downloads rodam ao mesmo tempo e o botão para atualizar o yt-dlp na hora.
 
 ## Use com responsabilidade
 
