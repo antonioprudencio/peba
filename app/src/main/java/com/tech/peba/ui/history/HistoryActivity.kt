@@ -40,6 +40,10 @@ class HistoryActivity : AppCompatActivity() {
         applySystemBarPadding()
 
         binding.toolbar.setNavigationOnClickListener { finish() }
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_clear_history) confirmClearHistory()
+            item.itemId == R.id.action_clear_history
+        }
         binding.list.adapter = adapter
 
         lifecycleScope.launch {
@@ -48,6 +52,8 @@ class HistoryActivity : AppCompatActivity() {
                     if (records == null) return@collect // ainda carregando
                     adapter.submitList(records)
                     binding.textEmpty.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
+                    // Lista vazia: não há o que limpar
+                    binding.toolbar.menu.findItem(R.id.action_clear_history)?.isEnabled = records.isNotEmpty()
                 }
             }
         }
@@ -94,6 +100,31 @@ class HistoryActivity : AppCompatActivity() {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         startActivity(intent)
         finish()
+    }
+
+    /** "Limpar histórico": tira tudo da lista e, se o usuário quiser, apaga os arquivos também. */
+    private fun confirmClearHistory() {
+        val count = viewModel.records.value?.size ?: 0
+        if (count == 0) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.clear_history_title)
+            .setMessage(resources.getQuantityString(R.plurals.clear_history_message, count, count))
+            .setPositiveButton(R.string.clear_history_list_only) { _, _ ->
+                viewModel.clearAll(deleteFiles = false)
+            }
+            .setNeutralButton(R.string.clear_history_with_files) { _, _ ->
+                viewModel.clearAll(deleteFiles = true) { failed ->
+                    if (failed > 0) {
+                        Toast.makeText(
+                            this,
+                            resources.getQuantityString(R.plurals.clear_history_files_failed, failed, failed),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
     }
 
     private fun confirmDelete(record: DownloadRecord) {

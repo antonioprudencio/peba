@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Tela de Configurações. As chaves (app:key) são as mesmas de AppSettings.kt.
-    O Android salva os valores sozinho; AppSettings só lê.
+    O Android salva os valores sozinho; AppSettings lê (e grava o "download automático",
+    que também pode ser ligado pela caixa da tela principal).
 -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- Configuração padrão: usada no download automático e já marcada ao Buscar -->
     <PreferenceCategory
         app:iconSpaceReserved="false"
-        app:title="@string/settings_category_downloads">
+        app:title="@string/settings_category_defaults">
 
         <ListPreference
             app:iconSpaceReserved="false"
@@ -17,6 +19,18 @@
             app:key="default_quality"
             app:title="@string/settings_default_quality"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:iconSpaceReserved="false"
+            app:defaultValue="false"
+            app:key="auto_download"
+            app:summary="@string/settings_auto_download_summary"
+            app:title="@string/settings_auto_download" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_category_downloads">
 
         <ListPreference
             app:iconSpaceReserved="false"

@@ -19,4 +19,12 @@ interface DownloadRecordDao {
 
     @Delete
     suspend fun delete(record: DownloadRecord)
+
+    /** Todos os registros de uma vez (para "Limpar histórico" apagar os arquivos). */
+    @Query("SELECT * FROM downloads")
+    suspend fun getAll(): List<DownloadRecord>
+
+    /** Apaga todos os registros (os arquivos em Downloads não são tocados). */
+    @Query("DELETE FROM downloads")
+    suspend fun deleteAll()
 }

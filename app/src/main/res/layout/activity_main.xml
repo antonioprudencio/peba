@@ -89,6 +89,42 @@
             android:layout_marginTop="12dp"
             android:text="@string/action_fetch" />
 
+        <!-- Aparece no lugar de "Buscar" enquanto a busca roda -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonCancelFetch"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/action_cancel_fetch"
+            android:visibility="gone" />
+
+        <!-- Download automático: ao buscar um vídeo, já baixa na qualidade padrão -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/checkAutoDownload"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/auto_download_checkbox" />
+
+            <!-- Mostra a qualidade padrão; tocar abre as Configurações para mudar -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonDefaultQuality"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxWidth="200dp"
+                android:maxLines="2"
+                tools:text="Padrão: 720p (vídeo)" />
+        </LinearLayout>
+
         <!-- 2. Informações do vídeo (aparece depois de Buscar) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardVideo"

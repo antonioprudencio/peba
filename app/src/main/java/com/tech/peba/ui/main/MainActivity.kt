@@ -60,6 +60,10 @@ class MainActivity : AppCompatActivity() {
     /** Tamanho da fila no último desenho, para rolar até ela quando um item entra. */
     private var shownQueueSize = 0
 
+    /** Ao marcar "Baixar automaticamente": já pede a permissão de notificação (Android 13+). */
+    private val notificationPermissionOnly =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     /** Pede permissão de notificação (Android 13+). O download começa com ou sem permissão. */
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -84,6 +88,12 @@ class MainActivity : AppCompatActivity() {
 
         // Só na primeira criação: ao girar a tela o link já foi tratado
         if (savedInstanceState == null) handleSharedLink(intent)
+    }
+
+    /** Ao voltar das Configurações: a qualidade padrão ou o download automático podem ter mudado. */
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshSettings()
     }
 
     /** Chamado quando a tela já está aberta e chega um novo link (launchMode="singleTop"). */
@@ -124,6 +134,19 @@ class MainActivity : AppCompatActivity() {
                 viewModel.onDownloadClicked()
             }
         }
+        binding.checkAutoDownload.setOnClickListener {
+            val enabled = binding.checkAutoDownload.isChecked
+            viewModel.onAutoDownloadChanged(enabled)
+            if (enabled && needsNotificationPermission()) {
+                notificationPermissionOnly.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        binding.buttonDefaultQuality.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        binding.buttonCancelFetch.setOnClickListener {
+            viewModel.onCancelFetchClicked()
+        }
         binding.buttonOpenPlaylist.setOnClickListener {
             val playlistUrl = viewModel.state.value.video?.playlistUrl ?: return@setOnClickListener
             binding.inputUrl.setText(playlistUrl)
@@ -156,6 +179,13 @@ class MainActivity : AppCompatActivity() {
         binding.buttonFetch.isEnabled = !state.isLoadingInfo
         binding.layoutQuality.isEnabled = !state.isLoadingInfo
         binding.buttonDownload.isEnabled = state.canDownload
+        if (binding.checkAutoDownload.isChecked != state.autoDownload) {
+            binding.checkAutoDownload.isChecked = state.autoDownload
+        }
+        binding.buttonDefaultQuality.text = getString(R.string.auto_download_default, state.defaultOption.label())
+        // Durante a busca, "Buscar" vira "Cancelar busca"
+        binding.buttonFetch.visibility = if (state.isLoadingInfo) View.GONE else View.VISIBLE
+        binding.buttonCancelFetch.visibility = if (state.isLoadingInfo) View.VISIBLE else View.GONE
         binding.progress.visibility = if (state.isLoadingInfo) View.VISIBLE else View.INVISIBLE
         binding.buttonOpen.visibility =
             if (state.lastResult is DownloadResult.Done && !state.isLoadingInfo) View.VISIBLE else View.GONE
@@ -219,8 +249,11 @@ class MainActivity : AppCompatActivity() {
         return when {
             state.isLoadingInfo -> getString(R.string.status_loading_collection)
             state.infoError != null -> state.infoError
+            state.fetchCancelled -> getString(R.string.status_fetch_cancelled)
             result is DownloadResult.Done -> getString(R.string.status_done, result.title, result.pathInPeba)
             result is DownloadResult.Failed -> getString(R.string.status_failed, result.title, result.message)
+            state.justQueued && state.autoQueued ->
+                getString(R.string.status_auto_queued, state.selectedOption.label()) + "\n" + getString(R.string.status_background_hint)
             state.justQueued -> getString(R.string.status_queued) + "\n" + getString(R.string.status_background_hint)
             state.video != null -> getString(R.string.status_ready)
             state.collection != null -> getString(R.string.status_collection_ready)

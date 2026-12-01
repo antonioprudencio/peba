@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * Regras da tela principal.
@@ -35,7 +36,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = app.settings
 
     /** Parte do estado que pertence só à tela (busca e escolha de qualidade). */
-    private val screen = MutableStateFlow(MainUiState())
+    private val screen = MutableStateFlow(freshState())
 
     /** Estado da tela + fila + último resultado, juntos. */
     val state: StateFlow<MainUiState> =
@@ -48,6 +49,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
 
     private var fetchJob: Job? = null
+
+    /** Id do processo do yt-dlp da busca em andamento (para cancelar). */
+    private var fetchProcessId: String? = null
 
     /** Busca título, miniatura e qualidades do link digitado. */
     fun onFetchClicked(rawUrl: String) {
@@ -64,18 +68,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (fetchJob?.isActive == true) return
 
         tracker.clearResult()
-        screen.value = MainUiState(isLoadingInfo = true)
+        screen.value = freshState().copy(isLoadingInfo = true)
+        val processId = "fetch-${UUID.randomUUID()}"
+        fetchProcessId = processId
         fetchJob = viewModelScope.launch {
             try {
-                when (val result = youtubeDl.fetch(url)) {
-                    is FetchResult.Single -> screen.update {
-                        it.copy(
-                            fetchedUrl = url,
-                            video = result.video,
-                            // Já vem marcada a qualidade padrão das Configurações
-                            selectedOption = settings.preferredOption(result.video.options),
-                            isLoadingInfo = false,
-                        )
+                when (val result = youtubeDl.fetch(url, processId)) {
+                    is FetchResult.Single -> {
+                        // Já vem marcada a qualidade padrão das Configurações
+                        val option = settings.preferredOption(result.video.options)
+                        val auto = settings.autoDownload
+                        screen.update {
+                            it.copy(
+                                fetchedUrl = url,
+                                video = result.video,
+                                selectedOption = option,
+                                isLoadingInfo = false,
+                                justQueued = auto,
+                                autoQueued = auto,
+                            )
+                        }
+                        // Download automático: vai direto para a fila, sem tocar em Baixar
+                        if (auto) DownloadService.enqueue(app, result.video.url, result.video.title, option)
                     }
                     is FetchResult.Collection -> {
                         // A tela de seleção pega a lista daqui, sem buscar de novo
@@ -88,11 +102,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (fetchProcessId != processId) return@launch // cancelada pelo usuário
                 screen.update {
                     it.copy(isLoadingInfo = false, infoError = DownloadError.friendlyMessage(app, e))
                 }
+            } finally {
+                if (fetchProcessId == processId) fetchProcessId = null
             }
         }
+    }
+
+    /** "Cancelar busca": interrompe o yt-dlp e volta a tela ao estado inicial. */
+    fun onCancelFetchClicked() {
+        val processId = fetchProcessId ?: return
+        fetchProcessId = null
+        fetchJob?.cancel()
+        youtubeDl.cancel(processId)
+        screen.value = freshState().copy(fetchCancelled = true)
     }
 
     /** Recebeu um texto pelo menu Compartilhar. Retorna o link encontrado (ou null). */
@@ -107,12 +133,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val current = screen.value
         val fetched = current.fetchedUrl ?: return
         if (rawUrl.trim() != fetched && !current.isLoadingInfo) {
-            screen.value = MainUiState()
+            screen.value = freshState()
         }
     }
 
     fun onOptionSelected(option: DownloadOption) {
-        screen.update { it.copy(selectedOption = option, justQueued = false) }
+        screen.update { it.copy(selectedOption = option, justQueued = false, autoQueued = false) }
     }
 
     /** Coloca o vídeo na fila. Dá para buscar outro e colocar na fila também. */
@@ -122,11 +148,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!current.canDownload) return
 
         tracker.clearResult()
-        screen.update { it.copy(infoError = null, justQueued = true) }
+        screen.update { it.copy(infoError = null, justQueued = true, autoQueued = false) }
         DownloadService.enqueue(app, video.url, video.title, current.selectedOption)
     }
 
+    /** Caixa "Baixar automaticamente" marcada/desmarcada na tela principal. */
+    fun onAutoDownloadChanged(enabled: Boolean) {
+        settings.autoDownload = enabled
+        screen.update { it.copy(autoDownload = enabled) }
+    }
+
+    /** Relê as Configurações (o usuário pode ter mudado a qualidade padrão lá). */
+    fun refreshSettings() {
+        screen.update { it.copy(autoDownload = settings.autoDownload, defaultOption = settings.defaultOption) }
+    }
+
+    /** Estado vazio, mas com as configurações atuais (caixa de download automático). */
+    private fun freshState() = MainUiState(autoDownload = settings.autoDownload, defaultOption = settings.defaultOption)
+
     fun onCancelClicked(downloadId: String) {
+        // Some a mensagem "Adicionado à fila" do vídeo que acabou de ser cancelado
+        screen.update { it.copy(justQueued = false, autoQueued = false) }
         DownloadService.cancel(app, downloadId)
     }
 
